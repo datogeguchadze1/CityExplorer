@@ -37,7 +37,7 @@ const initial: ProgressState = {
 type Ctx = ProgressState & {
   ready: boolean;
   setDistrict: (id: string) => void;
-  completeQuest: (questId: string) => { points: number; newBadge?: string };
+  completeQuest: (questId: string) => { points: number; newBadge?: string | undefined };
   unlock: (id: string) => void;
   finishOnboarding: () => void;
   reset: () => void;
