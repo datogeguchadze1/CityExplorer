@@ -1,14 +1,16 @@
-# Welcome to your Lovable project
+# City Quest Explorer
+
+მოკლედ ასეთი იდეა მაქვს. ვთქვათ არის აპლიკაცია სადაც გხვდეა რუკა, მაგალითად თბილისის. ამ რუაზე ყოველ დღე გხვდეა ახალ ახალი დავალებები ვთქვათ თუ ცხოვრობ ვაკეში დაგხვდება სამი სირთულის დავალება, ადვილი შენთან ახლოს ვაკეში , საშუალო ვაკესთან ახლოს , და რთული შორს შედარეით, შესაბამისად იქნება ქულებიც განაწილებული სიტყვაზე რომ ვთქვათ ადვილზე 1 ქულა საშუალოზე 2 და რთულზე 3. ასევე იქნება ლიდერბორდი და სტრიკის სისტემა. დავალების შესრულების დადასტურება მოხდება ფოტოთი (შეიძლება სელფის ტიპითაც რადგან დადასტურდეს ვინაობა და ფოტოს ავთენტურობა). ასევე შეიძლება გაკეთდეს ტურისტების მხარეც ფასიანი. სადაც იქნება აბსოლიტურად ყველა დავალება რასაც მოთამაშეები შეხვდებიან თამაშის განმალობაში, ასე იმიტომ ვფიქრობ რომ ტურისტი რომაა ჩამოსული 5 დღით თვითონვე შეეძლოს ამორჩევა რისის შესრულება უნდა და ფასიანი იმიტომ უნდა იყოს რომ ნებისმიერმა მოთამაშემ არ შეძლოს ანხვა და დავალების წინასწარ განსაზღვრა. ნუ რათქმაუნდა პირველ 3 ადამიანს ლიდერბორდში შეიძლება რაიმე პირიზი გადაეცის თამაშის დასრულების შემდეგ. ასევე ამ იდეას დიდი განვითარების შანსი აქვს რათქმაუნდა თბილისი ამოიწურება და თბილისის დასრულების შემდეგ შეიქმნას სხვა ქალაქზე ვთქვათ ან პარალელურად მოთამაშის ადგილმდებარების მიხედვით განისაზღვროს ქალაქი და იმ ქალაქის დავალებები და ლიდერბორდი ქონდეს. შენი აზრით რამდენად კარგი იდეაა და არსებობს თუარა სხვა ქვეყნებში ან თუნდაც საქართველოში რაიმე მსგავსი და თუ არსებობს როგორი წარმატებით ხორციელდება. (ასევე თუ რაიმე იდეა გექნება რაც შეიძლება დაემატოს ამ ყველაფერს სიამოვნებით მოგისმენ. გამეცი სრულყოფილი პასუხი.
 
 This project was built with [Lovable](https://lovable.dev).
 
 ## Build with Lovable
 
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
+Continue developing this project in the [Lovable editor](https://lovable.dev/projects/1831920c-899b-4d16-bd8a-4a53a3d92232).
 
 - **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+- **Stay in sync**: every change made in Lovable is committed straight to this repository.
+- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
 
 ## Development
 
@@ -20,10 +22,3 @@ cd <repository-name>
 npm i
 npm run dev
 ```
-
-## Built with
-
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
