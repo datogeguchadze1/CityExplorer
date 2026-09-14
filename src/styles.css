@@ -226,6 +226,11 @@
   animation: cq-pulse-ring 2s ease-out infinite;
 }
 
+/* Dark "night city" treatment for OSM raster tiles */
+.maplibregl-canvas {
+  filter: invert(0.92) hue-rotate(190deg) saturate(0.55) brightness(0.85) contrast(1.05);
+}
+
 .maplibregl-ctrl-attrib,
 .maplibregl-ctrl-attrib a {
   background: transparent !important;
