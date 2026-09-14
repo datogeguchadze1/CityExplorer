@@ -5,7 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * CityQuest Tbilisi — "night Tbilisi" game design system.
+ * Quest Tbilisi — "stone & wine" neo-retro design system.
  * All colors are oklch semantic tokens. Never hardcode colors in components.
  */
 
@@ -60,65 +60,68 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --font-display: "Space Grotesk", "Noto Sans Georgian", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Noto Sans Georgian", "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bebas Neue", "Noto Sans Georgian", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Barlow", "Noto Sans Georgian", ui-sans-serif, system-ui, sans-serif;
 }
 
 :root {
   --radius: 1rem;
 
-  --background: oklch(0.17 0.026 276);
-  --foreground: oklch(0.968 0.012 90);
-  --card: oklch(0.225 0.032 277);
-  --card-foreground: oklch(0.968 0.012 90);
-  --popover: oklch(0.213 0.031 277);
-  --popover-foreground: oklch(0.968 0.012 90);
+  /* stone basalt */
+  --background: oklch(0.168 0.011 52);
+  --foreground: oklch(0.965 0.008 80);
+  --card: oklch(0.245 0.016 50);
+  --card-foreground: oklch(0.965 0.008 80);
+  --popover: oklch(0.225 0.015 50);
+  --popover-foreground: oklch(0.965 0.008 80);
 
-  --primary: oklch(0.79 0.157 69);
-  --primary-foreground: oklch(0.21 0.035 60);
-  --primary-glow: oklch(0.86 0.14 88);
+  /* lamp gold */
+  --primary: oklch(0.775 0.103 68);
+  --primary-foreground: oklch(0.19 0.02 55);
+  --primary-glow: oklch(0.87 0.09 82);
 
-  --secondary: oklch(0.288 0.043 280);
-  --secondary-foreground: oklch(0.95 0.012 90);
+  --secondary: oklch(0.3 0.018 48);
+  --secondary-foreground: oklch(0.95 0.008 80);
 
-  --muted: oklch(0.262 0.033 279);
-  --muted-foreground: oklch(0.735 0.026 281);
+  --muted: oklch(0.285 0.016 48);
+  --muted-foreground: oklch(0.72 0.018 60);
 
-  --accent: oklch(0.66 0.19 345);
-  --accent-foreground: oklch(0.98 0.01 90);
+  /* wine enamel */
+  --accent: oklch(0.47 0.132 14);
+  --accent-foreground: oklch(0.97 0.01 80);
 
-  --destructive: oklch(0.63 0.216 25);
-  --destructive-foreground: oklch(0.98 0.01 90);
+  --destructive: oklch(0.58 0.19 22);
+  --destructive-foreground: oklch(0.97 0.01 80);
 
-  --border: oklch(0.98 0.01 90 / 12%);
-  --input: oklch(0.98 0.01 90 / 16%);
-  --ring: oklch(0.79 0.157 69);
+  --border: oklch(0.88 0.05 75 / 14%);
+  --input: oklch(0.88 0.05 75 / 18%);
+  --ring: oklch(0.775 0.103 68);
 
-  --easy: oklch(0.76 0.16 156);
-  --easy-foreground: oklch(0.2 0.04 156);
-  --medium: oklch(0.81 0.16 82);
-  --medium-foreground: oklch(0.22 0.04 82);
-  --hard: oklch(0.66 0.21 18);
-  --hard-foreground: oklch(0.98 0.01 90);
+  --easy: oklch(0.78 0.1 70);
+  --easy-foreground: oklch(0.2 0.02 60);
+  --medium: oklch(0.64 0.14 42);
+  --medium-foreground: oklch(0.18 0.03 40);
+  --hard: oklch(0.53 0.16 12);
+  --hard-foreground: oklch(0.97 0.01 80);
 
-  --gold: oklch(0.84 0.15 88);
-  --silver: oklch(0.82 0.015 280);
-  --bronze: oklch(0.68 0.11 55);
+  --gold: oklch(0.8 0.11 78);
+  --silver: oklch(0.8 0.012 70);
+  --bronze: oklch(0.64 0.1 52);
 
-  --gradient-primary: linear-gradient(135deg, var(--primary), var(--primary-glow));
+  --gradient-primary: linear-gradient(135deg, var(--accent), var(--primary));
   --gradient-night: linear-gradient(
     180deg,
-    oklch(0.2 0.035 285) 0%,
-    oklch(0.16 0.026 276) 60%,
-    oklch(0.14 0.02 272) 100%
+    oklch(0.2 0.018 44) 0%,
+    oklch(0.168 0.011 52) 55%,
+    oklch(0.142 0.01 46) 100%
   );
   --gradient-card: linear-gradient(
     150deg,
-    oklch(0.26 0.038 279) 0%,
-    oklch(0.212 0.03 277) 100%
+    oklch(0.272 0.019 48) 0%,
+    oklch(0.222 0.014 50) 100%
   );
-  --shadow-glow: 0 0 0 1px oklch(0.79 0.157 69 / 25%), 0 18px 40px -18px oklch(0.79 0.157 69 / 55%);
-  --shadow-card: 0 20px 45px -25px oklch(0.05 0.02 275 / 90%);
+  --shadow-glow: 0 0 0 1px oklch(0.775 0.103 68 / 28%), 0 18px 40px -18px oklch(0.775 0.103 68 / 45%);
+  --shadow-card: 0 22px 45px -26px oklch(0.04 0.01 50 / 95%);
 
   --chart-1: var(--primary);
   --chart-2: var(--easy);
@@ -126,13 +129,13 @@
   --chart-4: var(--medium);
   --chart-5: var(--hard);
 
-  --sidebar: oklch(0.2 0.03 277);
-  --sidebar-foreground: oklch(0.95 0.012 90);
+  --sidebar: oklch(0.21 0.014 50);
+  --sidebar-foreground: oklch(0.95 0.008 80);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: oklch(0.27 0.036 279);
-  --sidebar-accent-foreground: oklch(0.95 0.012 90);
-  --sidebar-border: oklch(0.98 0.01 90 / 10%);
+  --sidebar-accent: oklch(0.29 0.018 48);
+  --sidebar-accent-foreground: oklch(0.95 0.008 80);
+  --sidebar-border: oklch(0.88 0.05 75 / 12%);
   --sidebar-ring: var(--primary);
 }
 
@@ -162,7 +165,8 @@
   h3,
   .font-display {
     font-family: var(--font-display);
-    letter-spacing: -0.015em;
+    font-weight: 700;
+    letter-spacing: 0.02em;
   }
 }
 
@@ -170,6 +174,40 @@
   background-image: var(--gradient-card);
   box-shadow: var(--shadow-card);
   border: 1px solid var(--color-border);
+}
+
+/* carved stone panel with a warm top edge */
+@utility panel-stone {
+  position: relative;
+  background-image: var(--gradient-card);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-card);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      oklch(0.8 0.11 78 / 45%),
+      transparent
+    );
+  }
+}
+
+/* subtle film grain for warmth */
+@utility grain {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.07;
+    mix-blend-mode: overlay;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
 }
 
 @utility text-gradient {
@@ -214,6 +252,15 @@
   }
 }
 
+@keyframes cq-shimmer {
+  0% {
+    background-position: -160% 0;
+  }
+  100% {
+    background-position: 260% 0;
+  }
+}
+
 @utility animate-pop {
   animation: cq-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
@@ -226,9 +273,20 @@
   animation: cq-pulse-ring 2s ease-out infinite;
 }
 
-/* Dark "night city" treatment for OSM raster tiles */
+@utility shimmer-gold {
+  background-image: linear-gradient(
+    100deg,
+    transparent 20%,
+    oklch(0.9 0.1 80 / 35%) 45%,
+    transparent 70%
+  );
+  background-size: 220% 100%;
+  animation: cq-shimmer 2.6s linear infinite;
+}
+
+/* Warm "old stone" treatment for the dark basemap */
 .maplibregl-canvas {
-  filter: invert(0.92) hue-rotate(190deg) saturate(0.55) brightness(0.85) contrast(1.05);
+  filter: saturate(0.5) sepia(0.35) hue-rotate(-12deg) brightness(0.95) contrast(1.12);
 }
 
 .maplibregl-ctrl-attrib,
@@ -238,34 +296,56 @@
   font-size: 10px;
 }
 
-.maplibregl-ctrl-bottom-left {
+.maplibregl-ctrl-bottom-left,
+.maplibregl-ctrl-bottom-right {
   display: none;
 }
 
 .cq-pin {
   --pin: var(--color-primary);
+  position: relative;
   display: grid;
   place-items: center;
-  width: 2.35rem;
-  height: 2.35rem;
+  width: 2.5rem;
+  height: 2.5rem;
   border-radius: 9999px;
-  background: var(--pin);
-  color: oklch(0.18 0.03 275);
-  font-weight: 800;
-  font-size: 0.9rem;
-  border: 2px solid oklch(1 0 0 / 55%);
-  box-shadow: 0 8px 20px -6px oklch(0.05 0.02 275 / 85%);
+  background:
+    radial-gradient(circle at 32% 28%, oklch(1 0 0 / 35%), transparent 55%),
+    var(--pin);
+  color: oklch(0.17 0.015 50);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.15rem;
+  line-height: 1;
+  border: 2px solid oklch(0.96 0.03 80 / 70%);
+  box-shadow:
+    0 0 0 4px oklch(0.17 0.012 52 / 65%),
+    0 10px 22px -6px oklch(0.04 0.01 50 / 95%);
   cursor: pointer;
-  transition: transform 0.18s ease;
+  transition: transform 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.cq-pin::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 9999px;
+  border: 1px solid var(--pin);
+  opacity: 0.65;
+  animation: cq-pulse-ring 2.6s ease-out infinite;
 }
 
 .cq-pin:hover {
-  transform: scale(1.12);
+  transform: scale(1.14);
 }
 
 .cq-pin-done {
-  opacity: 0.55;
-  filter: saturate(0.5);
+  opacity: 0.5;
+  filter: saturate(0.35);
+}
+
+.cq-pin-done::after {
+  display: none;
 }
 
 .cq-you {
@@ -274,8 +354,8 @@
   height: 1.1rem;
   border-radius: 9999px;
   background: var(--color-accent);
-  border: 2px solid oklch(1 0 0 / 80%);
-  box-shadow: 0 0 0 6px oklch(0.66 0.19 345 / 22%);
+  border: 2px solid oklch(0.96 0.03 80 / 85%);
+  box-shadow: 0 0 0 6px oklch(0.47 0.132 14 / 28%);
 }
 
 .cq-you::after {
