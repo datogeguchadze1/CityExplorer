@@ -275,3 +275,188 @@ export const getQuests = (districtId: string): Quest[] =>
 export const allQuests: Quest[] = Object.values(questsByDistrict).flat();
 
 export const difficultyOrder: Difficulty[] = ["easy", "medium", "hard"];
+
+// ---- Location-based daily quests -------------------------------------------
+
+type QuestTemplate = {
+  key: string;
+  title: Localized;
+  description: Localized;
+  hint: Localized;
+  category: Quest["category"];
+};
+
+const templates: QuestTemplate[] = [
+  {
+    key: "door",
+    title: { ka: "მოხატული კარი", en: "A painted door" },
+    description: {
+      ka: "იპოვე ძველი სადარბაზოს მოჩუქურთმებული ან მოხატული კარი და გადაიღე ახლო კადრით.",
+      en: "Find an old carved or painted entrance door nearby and shoot it up close.",
+    },
+    hint: { ka: "ეძებე ეზოებში, მთავარი ქუჩიდან ჩაუხვიე", en: "Turn off the main street into a courtyard" },
+    category: "architecture",
+  },
+  {
+    key: "balcony",
+    title: { ka: "ხის აივანი", en: "A wooden balcony" },
+    description: {
+      ka: "დააფიქსირე თბილისური ხის აივანი ისე, რომ მთლიანად მოთავსდეს კადრში.",
+      en: "Capture a Tbilisi wooden balcony so it fits fully in the frame.",
+    },
+    hint: { ka: "ძველ კორპუსებს შეხედე ზემოთ", en: "Look up at the older buildings" },
+    category: "architecture",
+  },
+  {
+    key: "bakery",
+    title: { ka: "თონის პური", en: "Bread from the tone" },
+    description: {
+      ka: "იპოვე უახლოესი თონე და გადაიღე ახლად გამომცხვარი პური.",
+      en: "Find the nearest bakery and photograph a fresh-baked shoti.",
+    },
+    hint: { ka: "ეძებე ეზოს პატარა საცხობი", en: "Look for a small courtyard bakery" },
+    category: "food",
+  },
+  {
+    key: "cat",
+    title: { ka: "უბნის კატა", en: "The neighbourhood cat" },
+    description: {
+      ka: "ამოიცანი უბნის კატა და გადაიღე ისე, რომ სახე ჩანდეს.",
+      en: "Spot a street cat in the area and get a shot where its face is visible.",
+    },
+    hint: { ka: "ჩვეულებრივ მანქანების ჩრდილში", en: "Usually in the shade under parked cars" },
+    category: "art",
+  },
+  {
+    key: "mural",
+    title: { ka: "კედლის ნახატი", en: "A wall mural" },
+    description: {
+      ka: "იპოვე ქუჩის ხელოვნება ან გრაფიტი და გადაიღე მთლიანად.",
+      en: "Find street art or graffiti nearby and frame the whole piece.",
+    },
+    hint: { ka: "ხშირად ბოლო კედლებზეა", en: "Often on the blank end walls" },
+    category: "art",
+  },
+  {
+    key: "view",
+    title: { ka: "უბნის ხედი", en: "The view over the roofs" },
+    description: {
+      ka: "ამოდი ყველაზე მაღალ წერტილამდე და გადაიღე სახურავების ხედი.",
+      en: "Climb to the highest point around and shoot the rooftops.",
+    },
+    hint: { ka: "ეძებე კიბეები ან ფერდობი", en: "Look for stairs or a slope" },
+    category: "nature",
+  },
+  {
+    key: "tree",
+    title: { ka: "უძველესი ხე", en: "The oldest tree" },
+    description: {
+      ka: "იპოვე ყველაზე მსხვილი ხე მიდამოში და გადაიღე ღეროსთან ერთად.",
+      en: "Find the thickest tree around and photograph it including the trunk.",
+    },
+    hint: { ka: "სკვერებში ან ეზოებში", en: "In small squares or courtyards" },
+    category: "nature",
+  },
+  {
+    key: "plate",
+    title: { ka: "ძველი ტაბლიჩკა", en: "An old street sign" },
+    description: {
+      ka: "იპოვე ძველი ემალის ტაბლიჩკა ქუჩის სახელით და გადაიღე.",
+      en: "Find an old enamel street-name plate and photograph it.",
+    },
+    hint: { ka: "კუთხის შენობებზე", en: "On corner buildings" },
+    category: "history",
+  },
+  {
+    key: "fountain",
+    title: { ka: "წყლის ონკანი", en: "A water tap" },
+    description: {
+      ka: "იპოვე საქალაქო შადრევანი ან სასმელი წყლის ონკანი და დააფიქსირე.",
+      en: "Find a public fountain or drinking tap and capture it.",
+    },
+    hint: { ka: "სკვერის შუაგულში", en: "In the middle of a small park" },
+    category: "history",
+  },
+  {
+    key: "market",
+    title: { ka: "ბაზრობის დახლი", en: "A market stall" },
+    description: {
+      ka: "გადაიღე ერთი დახლი უახლოეს ბაზრობაზე — ხილი, ყვავილი ან სანელებელი.",
+      en: "Shoot one stall at the nearest market — fruit, flowers or spices.",
+    },
+    hint: { ka: "დილით ყველაზე ლამაზია", en: "Best light in the morning" },
+    category: "food",
+  },
+  {
+    key: "stairs",
+    title: { ka: "დახვეული კიბე", en: "A spiral staircase" },
+    description: {
+      ka: "იპოვე ძველი სადარბაზოს დახვეული კიბე და გადაიღე ქვემოდან ზემოთ.",
+      en: "Find an old spiral staircase and shoot it from below looking up.",
+    },
+    hint: { ka: "ღია სადარბაზოები ხშირად სოლოლაკის ტიპისაა", en: "Open entrances in older blocks" },
+    category: "architecture",
+  },
+  {
+    key: "sunset",
+    title: { ka: "მზის ჩასვლა ხიდზე", en: "Sunset from a bridge" },
+    description: {
+      ka: "მიაღწიე უახლოეს ხიდს ან გადასასვლელს და გადაიღე საღამოს შუქი.",
+      en: "Reach the nearest bridge or overpass and capture the evening light.",
+    },
+    hint: { ka: "ჩასვლამდე 30 წუთით ადრე", en: "Thirty minutes before sundown" },
+    category: "nature",
+  },
+];
+
+const plan: { difficulty: Difficulty; points: number; km: number }[] = [
+  { difficulty: "easy", points: 1, km: 0.6 },
+  { difficulty: "medium", points: 2, km: 1.8 },
+  { difficulty: "hard", points: 3, km: 3.6 },
+];
+
+function hash(str: string) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return Math.abs(h);
+}
+
+export function dayKey(d = new Date()) {
+  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+}
+
+/** Generates today's three quests around the player's own position. */
+export function nearbyQuests(center: [number, number], seedKey = dayKey()): Quest[] {
+  const geoSeed = `${center[0].toFixed(3)},${center[1].toFixed(3)}|${seedKey}`;
+  const base = hash(geoSeed);
+  const used = new Set<number>();
+
+  return plan.map((cfg, i) => {
+    let idx = (base + i * 7919) % templates.length;
+    while (used.has(idx)) idx = (idx + 1) % templates.length;
+    used.add(idx);
+    const tpl = templates[idx]!;
+
+    const bearing = ((hash(geoSeed + tpl.key) % 360) * Math.PI) / 180;
+    const latOffset = (cfg.km / 111) * Math.cos(bearing);
+    const lngOffset =
+      (cfg.km / (111 * Math.cos((center[1] * Math.PI) / 180))) * Math.sin(bearing);
+
+    return {
+      id: `near-${seedKey}-${cfg.difficulty}-${tpl.key}`,
+      districtId: "nearby",
+      difficulty: cfg.difficulty,
+      points: cfg.points,
+      title: tpl.title,
+      description: tpl.description,
+      hint: tpl.hint,
+      place: { ka: "შენს გარშემო", en: "Around you" },
+      coord: [center[0] + lngOffset, center[1] + latOffset] as [number, number],
+      distanceKm: cfg.km,
+      category: tpl.category,
+    };
+  });
+}
