@@ -3,10 +3,9 @@ import * as maplibregl from "maplibre-gl";
 import type { Map as MLMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { Quest } from "@/data/quests";
-import type { District } from "@/data/districts";
 
 type Props = {
-  district: District;
+  center: [number, number];
   quests: Quest[];
   completed: string[];
   onSelect: (quest: Quest) => void;
@@ -18,7 +17,7 @@ const diffColor: Record<string, string> = {
   hard: "var(--hard)",
 };
 
-export default function QuestMap({ district, quests, completed, onSelect }: Props) {
+export default function QuestMap({ center, quests, completed, onSelect }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MLMap | null>(null);
   const markersRef = useRef<maplibregl.Marker[]>([]);
@@ -39,8 +38,8 @@ export default function QuestMap({ district, quests, completed, onSelect }: Prop
         },
         layers: [{ id: "osm", type: "raster", source: "osm" }],
       },
-      center: district.center,
-      zoom: 12.4,
+      center,
+      zoom: 13.2,
       attributionControl: false,
     });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
@@ -49,13 +48,14 @@ export default function QuestMap({ district, quests, completed, onSelect }: Prop
       map.remove();
       mapRef.current = null;
     };
-  }, [district.center]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    map.easeTo({ center: district.center, zoom: 12.4, duration: 800 });
-  }, [district]);
+    map.easeTo({ center, zoom: 13.2, duration: 800 });
+  }, [center]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -66,9 +66,7 @@ export default function QuestMap({ district, quests, completed, onSelect }: Prop
 
     const you = document.createElement("div");
     you.className = "cq-you";
-    markersRef.current.push(
-      new maplibregl.Marker({ element: you }).setLngLat(district.center).addTo(map),
-    );
+    markersRef.current.push(new maplibregl.Marker({ element: you }).setLngLat(center).addTo(map));
 
     quests.forEach((quest) => {
       const el = document.createElement("button");
@@ -85,7 +83,7 @@ export default function QuestMap({ district, quests, completed, onSelect }: Prop
         new maplibregl.Marker({ element: el }).setLngLat(quest.coord).addTo(map),
       );
     });
-  }, [quests, completed, district, onSelect]);
+  }, [quests, completed, center, onSelect]);
 
   return <div ref={containerRef} className="h-full w-full" />;
 }
