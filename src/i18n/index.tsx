@@ -33,6 +33,7 @@ const dict = {
   "map.allDone": { ka: "ყველა დღევანდელი დავალება შესრულებულია!", en: "All of today's quests are done!" },
   "map.comeBack": { ka: "ხვალ ახალი სამი დაგხვდება", en: "Three new ones tomorrow" },
   "map.changeDistrict": { ka: "რაიონის შეცვლა", en: "Change district" },
+  "map.locating": { ka: "ვეძებ შენს მდებარეობას…", en: "Finding your location…" },
 
   "quest.open": { ka: "დავალების ნახვა", en: "Open quest" },
   "quest.away": { ka: "მანძილი", en: "away" },
