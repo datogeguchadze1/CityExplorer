@@ -126,10 +126,7 @@ function LeaderboardPage() {
       </div>
 
       <Tabs defaultValue="district">
-        <TabsList className="grid w-full grid-cols-3 rounded-2xl bg-secondary/70 p-1">
-          <TabsTrigger value="district" className="rounded-xl text-xs">
-            {t("lb.district")}
-          </TabsTrigger>
+        <TabsList className="grid w-full grid-cols-2 rounded-2xl bg-secondary/70 p-1">
           <TabsTrigger value="city" className="rounded-xl text-xs">
             {t("lb.city")}
           </TabsTrigger>
@@ -137,9 +134,6 @@ function LeaderboardPage() {
             {t("lb.week")}
           </TabsTrigger>
         </TabsList>
-        <TabsContent value="district" className="mt-4">
-          <Board list={players.filter((p) => p.districtId === districtId)} you={you} />
-        </TabsContent>
         <TabsContent value="city" className="mt-4">
           <Board list={players} you={you} />
         </TabsContent>
