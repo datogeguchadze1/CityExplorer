@@ -125,7 +125,7 @@ function LeaderboardPage() {
         </div>
       </div>
 
-      <Tabs defaultValue="district">
+      <Tabs defaultValue="city">
         <TabsList className="grid w-full grid-cols-2 rounded-2xl bg-secondary/70 p-1">
           <TabsTrigger value="city" className="rounded-xl text-xs">
             {t("lb.city")}
