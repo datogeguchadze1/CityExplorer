@@ -1,15 +1,30 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, Check, Clock, MapPin, Sparkles, Loader2 } from "lucide-react";
+import {
+  Camera,
+  Check,
+  Loader2,
+  MapPin,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  SmilePlus,
+  X,
+} from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/i18n";
 import { useProgress } from "@/state/progress";
+import { useSubmissions, type SubmissionStatus } from "@/state/submissions";
 import { badges } from "@/data/badges";
+import { prepareImage } from "@/lib/image";
+import { verifyQuestPhoto } from "@/lib/verify.functions";
 import type { Quest } from "@/data/quests";
 import { cn } from "@/lib/utils";
 
 type Props = {
   quest: Quest | null;
+  hasLocation: boolean;
   onOpenChange: (open: boolean) => void;
 };
 
@@ -19,180 +34,324 @@ const diffClass: Record<string, string> = {
   hard: "bg-hard/15 text-hard border-hard/30",
 };
 
-type Phase = "brief" | "verifying" | "done";
+type Shot = { dataUrl: string; hash: string };
 
-export function QuestSheet({ quest, onOpenChange }: Props) {
+export function QuestSheet({ quest, hasLocation, onOpenChange }: Props) {
   const { t, loc } = useI18n();
   const { completeQuest, completed } = useProgress();
-  const fileRef = useRef<HTMLInputElement | null>(null);
-  const [phase, setPhase] = useState<Phase>("brief");
-  const [step, setStep] = useState(0);
+  const { add, update, findDuplicate } = useSubmissions();
+  const verify = useServerFn(verifyQuestPhoto);
+
+  const photoRef = useRef<HTMLInputElement | null>(null);
+  const selfieRef = useRef<HTMLInputElement | null>(null);
+
+  const [photo, setPhoto] = useState<Shot | null>(null);
+  const [selfie, setSelfie] = useState<Shot | null>(null);
+  const [status, setStatus] = useState<SubmissionStatus | null>(null);
+  const [verdict, setVerdict] = useState<{
+    summary: string;
+    reasons: string[];
+    flags: string[];
+    confidence: number;
+  } | null>(null);
   const [reward, setReward] = useState<{ points: number; newBadge?: string | undefined } | null>(
     null,
   );
 
-  useEffect(() => {
-    if (quest) {
-      setPhase("brief");
-      setStep(0);
-      setReward(null);
-    }
-  }, [quest]);
+  const resetAll = () => {
+    setPhoto(null);
+    setSelfie(null);
+    setStatus(null);
+    setVerdict(null);
+    setReward(null);
+  };
 
   useEffect(() => {
-    if (phase !== "verifying" || !quest) return;
-    if (step >= 3) {
-      const r = completeQuest(quest.id);
-      setReward(r);
-      setPhase("done");
-      return;
-    }
-    const id = window.setTimeout(() => setStep((s) => s + 1), 850);
-    return () => window.clearTimeout(id);
-  }, [phase, step, quest, completeQuest]);
+    if (quest) resetAll();
+  }, [quest]);
 
   if (!quest) return null;
 
   const isDone = completed.includes(quest.id);
   const badge = reward?.newBadge ? badges.find((b) => b.id === reward.newBadge) : undefined;
-  const steps = [
-    { icon: MapPin, label: t("verify.location") },
-    { icon: Clock, label: t("verify.time") },
-    { icon: Sparkles, label: t("verify.photo") },
-  ];
 
-  return (
-    <Dialog open={!!quest} onOpenChange={onOpenChange}>
-      <DialogContent className="surface-card max-w-md rounded-3xl border-border/70 p-0">
-        {phase === "brief" && (
-          <div className="p-6">
-            <DialogHeader className="space-y-3 text-left">
-              <div className="flex flex-wrap items-center gap-2">
-                <span
-                  className={cn(
-                    "rounded-full border px-3 py-1 text-xs font-bold",
-                    diffClass[quest.difficulty],
-                  )}
-                >
-                  {t(`diff.${quest.difficulty}` as "diff.easy")}
-                </span>
-                <span className="rounded-full bg-[image:var(--gradient-primary)] px-3 py-1 text-xs font-bold text-primary-foreground">
-                  +{quest.points} {t("common.points")}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  {quest.distanceKm} km {t("quest.away")}
-                </span>
-              </div>
-              <DialogTitle className="font-display text-2xl leading-tight">
-                {loc(quest.title)}
-              </DialogTitle>
-            </DialogHeader>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-              {loc(quest.description)}
-            </p>
-            <div className="mt-4 rounded-2xl border border-border/70 bg-background/40 p-3 text-sm">
-              <p className="text-xs font-semibold uppercase tracking-wide text-primary">
-                {t("quest.hint")}
-              </p>
-              <p className="mt-1 text-muted-foreground">{loc(quest.hint)}</p>
-            </div>
-            <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
-              <MapPin className="size-3.5" /> {loc(quest.place)}
-            </p>
+  const pick = async (file: File | undefined, kind: "photo" | "selfie") => {
+    if (!file) return;
+    const shot = await prepareImage(file);
+    if (kind === "photo") setPhoto(shot);
+    else setSelfie(shot);
+  };
 
-            {isDone ? (
-              <div className="mt-5 flex items-center justify-center gap-2 rounded-2xl border border-easy/30 bg-easy/10 py-3 text-sm font-semibold text-easy">
-                <Check className="size-4" /> {t("quest.completed")}
-              </div>
-            ) : (
-              <>
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  className="hidden"
-                  onChange={() => {
-                    setPhase("verifying");
-                    setStep(0);
-                  }}
-                />
-                <Button
-                  className="mt-5 h-12 w-full rounded-2xl bg-[image:var(--gradient-primary)] text-base font-bold text-primary-foreground shadow-[var(--shadow-glow)] hover:opacity-90"
-                  onClick={() => fileRef.current?.click()}
-                >
-                  <Camera className="size-5" /> {t("quest.startProof")}
-                </Button>
-                <p className="mt-2 text-center text-[11px] text-muted-foreground">
-                  {t("verify.cameraOnly")}
-                </p>
-              </>
-            )}
+  const submit = async () => {
+    if (!photo) return;
+    const dup = findDuplicate(photo.hash, quest.id);
+    const id = `${quest.id}-${Date.now()}`;
+    setStatus("pending");
+    setVerdict(null);
+    add({
+      id,
+      questId: quest.id,
+      questTitle: loc(quest.title),
+      status: "pending",
+      createdAt: Date.now(),
+      hash: photo.hash,
+      thumb: photo.dataUrl.slice(0, 0) || "",
+      hasSelfie: !!selfie,
+      hasLocation,
+    });
+
+    try {
+      const res = await verify({
+        data: {
+          questTitle: loc(quest.title),
+          questHint: loc(quest.hint),
+          questPlace: loc(quest.place),
+          hasLocation,
+          duplicateHint: !!dup,
+          photo: photo.dataUrl,
+          ...(selfie ? { selfie: selfie.dataUrl } : {}),
+        },
+      });
+      setVerdict(res);
+      setStatus(res.status);
+      update(id, {
+        status: res.status,
+        confidence: res.confidence,
+        summary: res.summary,
+        reasons: res.reasons,
+        flags: res.flags,
+      });
+      if (res.status === "approved" && !isDone) setReward(completeQuest(quest.id));
+    } catch {
+      setStatus("error");
+      update(id, { status: "error", summary: t("verify.errorBody") });
+    }
+  };
+
+  const statusCard = () => {
+    if (status === "approved") {
+      return (
+        <div className="mt-5 text-center">
+          <div className="animate-pop mx-auto grid size-16 place-items-center rounded-full bg-[image:var(--gradient-primary)]">
+            <Check className="size-8 text-primary-foreground" />
           </div>
-        )}
-
-        {phase === "verifying" && (
-          <div className="p-8">
-            <DialogHeader>
-              <DialogTitle className="text-center font-display text-xl">
-                {t("verify.title")}
-              </DialogTitle>
-            </DialogHeader>
-            <ul className="mt-6 space-y-3">
-              {steps.map((s, i) => (
-                <li
-                  key={s.label}
-                  className={cn(
-                    "flex items-center gap-3 rounded-2xl border border-border/60 px-4 py-3 text-sm transition-opacity",
-                    i > step && "opacity-35",
-                  )}
-                >
-                  <s.icon className="size-4 text-primary" />
-                  <span className="flex-1">{s.label}</span>
-                  {i < step ? (
-                    <Check className="size-4 text-easy" />
-                  ) : i === step ? (
-                    <Loader2 className="size-4 animate-spin text-primary" />
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        {phase === "done" && (
-          <div className="p-8 text-center">
-            <DialogHeader>
-              <DialogTitle className="sr-only">{t("verify.success")}</DialogTitle>
-            </DialogHeader>
-            <div className="animate-pop mx-auto grid size-20 place-items-center rounded-full bg-[image:var(--gradient-primary)] shadow-[var(--shadow-glow)]">
-              <Check className="size-10 text-primary-foreground" />
-            </div>
-            <p className="mt-4 font-display text-2xl font-bold">{t("verify.success")}</p>
+          <p className="mt-3 font-display text-xl font-bold">{t("verify.success")}</p>
+          {reward && (
             <p className="mt-1 text-sm text-muted-foreground">
               {t("verify.earned")}{" "}
               <span className="font-bold text-primary">
-                +{reward?.points} {t("common.points")}
+                +{reward.points} {t("common.points")}
               </span>
             </p>
-            {badge && (
-              <div className="animate-pop mt-5 rounded-2xl border border-primary/30 bg-primary/10 p-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-primary">
-                  {t("verify.newBadge")}
-                </p>
-                <p className="mt-2 text-3xl">{badge.icon}</p>
-                <p className="mt-1 text-sm font-semibold">{loc(badge.name)}</p>
-              </div>
-            )}
-            <Button
-              className="mt-6 h-12 w-full rounded-2xl bg-[image:var(--gradient-primary)] text-base font-bold text-primary-foreground hover:opacity-90"
-              onClick={() => onOpenChange(false)}
-            >
-              {t("verify.continue")}
-            </Button>
+          )}
+          {badge && (
+            <div className="animate-pop mt-4 rounded-2xl border border-primary/30 bg-primary/10 p-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+                {t("verify.newBadge")}
+              </p>
+              <p className="mt-2 text-3xl">{badge.icon}</p>
+              <p className="mt-1 text-sm font-semibold">{loc(badge.name)}</p>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const tone =
+      status === "rejected"
+        ? "border-hard/40 bg-hard/10 text-hard"
+        : status === "review"
+          ? "border-medium/40 bg-medium/10 text-medium"
+          : "border-border/60 bg-background/40 text-muted-foreground";
+
+    return (
+      <div className={cn("mt-5 rounded-2xl border p-4", tone)}>
+        <p className="flex items-center gap-2 text-sm font-bold">
+          {status === "rejected" ? (
+            <X className="size-4" />
+          ) : status === "review" ? (
+            <ShieldAlert className="size-4" />
+          ) : (
+            <ShieldAlert className="size-4" />
+          )}
+          {status === "rejected"
+            ? t("verify.rejected")
+            : status === "review"
+              ? t("verify.review")
+              : t("verify.errorTitle")}
+        </p>
+        <p className="mt-1.5 text-xs leading-relaxed text-foreground/80">
+          {verdict?.summary ?? t("verify.errorBody")}
+        </p>
+        {verdict?.reasons?.length ? (
+          <ul className="mt-2 space-y-1 text-xs text-foreground/70">
+            {verdict.reasons.map((r) => (
+              <li key={r}>• {r}</li>
+            ))}
+          </ul>
+        ) : null}
+      </div>
+    );
+  };
+
+  return (
+    <Dialog open={!!quest} onOpenChange={onOpenChange}>
+      <DialogContent className="surface-card max-h-[88dvh] max-w-md overflow-y-auto rounded-3xl border-border/70 p-0">
+        <div className="p-6">
+          <DialogHeader className="space-y-3 text-left">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={cn(
+                  "rounded-full border px-3 py-1 text-xs font-bold",
+                  diffClass[quest.difficulty],
+                )}
+              >
+                {t(`diff.${quest.difficulty}` as "diff.easy")}
+              </span>
+              <span className="rounded-full bg-[image:var(--gradient-primary)] px-3 py-1 text-xs font-bold text-primary-foreground">
+                +{quest.points} {t("common.points")}
+              </span>
+              <span className="text-xs text-muted-foreground">
+                {quest.distanceKm} km {t("quest.away")}
+              </span>
+            </div>
+            <DialogTitle className="font-display text-2xl leading-tight">
+              {loc(quest.title)}
+            </DialogTitle>
+          </DialogHeader>
+
+          <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            {loc(quest.description)}
+          </p>
+          <div className="mt-4 rounded-2xl border border-border/70 bg-background/40 p-3 text-sm">
+            <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+              {t("quest.hint")}
+            </p>
+            <p className="mt-1 text-muted-foreground">{loc(quest.hint)}</p>
           </div>
-        )}
+          <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <MapPin className="size-3.5" /> {loc(quest.place)}
+          </p>
+
+          {isDone && status !== "approved" ? (
+            <div className="mt-5 flex items-center justify-center gap-2 rounded-2xl border border-easy/30 bg-easy/10 py-3 text-sm font-semibold text-easy">
+              <Check className="size-4" /> {t("quest.completed")}
+            </div>
+          ) : (
+            <>
+              <input
+                ref={photoRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="hidden"
+                onChange={(e) => void pick(e.target.files?.[0], "photo")}
+              />
+              <input
+                ref={selfieRef}
+                type="file"
+                accept="image/*"
+                capture="user"
+                className="hidden"
+                onChange={(e) => void pick(e.target.files?.[0], "selfie")}
+              />
+
+              {status !== "approved" && (
+                <div className="mt-5 grid grid-cols-2 gap-3">
+                  <ShotTile
+                    label={t("verify.proofPhoto")}
+                    icon={Camera}
+                    shot={photo}
+                    disabled={status === "pending"}
+                    onClick={() => photoRef.current?.click()}
+                  />
+                  <ShotTile
+                    label={t("verify.selfie")}
+                    icon={SmilePlus}
+                    shot={selfie}
+                    disabled={status === "pending"}
+                    onClick={() => selfieRef.current?.click()}
+                  />
+                </div>
+              )}
+
+              {status && statusCard()}
+
+              {status === "pending" ? (
+                <div className="mt-5 flex items-center justify-center gap-2 rounded-2xl border border-border/60 py-3 text-sm font-semibold text-muted-foreground">
+                  <Loader2 className="size-4 animate-spin text-primary" />
+                  {t("verify.aiChecking")}
+                </div>
+              ) : status === "approved" ? (
+                <Button
+                  className="mt-6 h-12 w-full rounded-2xl bg-[image:var(--gradient-primary)] text-base font-bold text-primary-foreground hover:opacity-90"
+                  onClick={() => onOpenChange(false)}
+                >
+                  {t("verify.continue")}
+                </Button>
+              ) : status ? (
+                <Button
+                  variant="secondary"
+                  className="mt-4 h-12 w-full rounded-2xl text-base font-bold"
+                  onClick={() => {
+                    setStatus(null);
+                    setVerdict(null);
+                    setPhoto(null);
+                    setSelfie(null);
+                  }}
+                >
+                  <RefreshCw className="size-4" /> {t("verify.retry")}
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    disabled={!photo}
+                    className="mt-5 h-12 w-full rounded-2xl bg-[image:var(--gradient-primary)] text-base font-bold text-primary-foreground shadow-[var(--shadow-glow)] hover:opacity-90 disabled:opacity-40"
+                    onClick={() => void submit()}
+                  >
+                    <ShieldCheck className="size-5" /> {t("verify.submit")}
+                  </Button>
+                  <p className="mt-2 text-center text-[11px] text-muted-foreground">
+                    {t("verify.cameraOnly")}
+                  </p>
+                </>
+              )}
+            </>
+          )}
+        </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ShotTile({
+  label,
+  icon: Icon,
+  shot,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  icon: typeof Camera;
+  shot: Shot | null;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="relative aspect-[4/5] overflow-hidden rounded-2xl border border-border/70 bg-background/40 text-xs font-semibold text-muted-foreground transition hover:border-primary/50 disabled:opacity-50"
+    >
+      {shot ? (
+        <img src={shot.dataUrl} alt={label} className="size-full object-cover" />
+      ) : (
+        <span className="flex size-full flex-col items-center justify-center gap-2">
+          <Icon className="size-6 text-primary" />
+          {label}
+        </span>
+      )}
+    </button>
   );
 }
