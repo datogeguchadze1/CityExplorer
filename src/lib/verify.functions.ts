@@ -125,7 +125,7 @@ export const verifyQuestPhoto = createServerFn({ method: "POST" })
     return {
       status: data.duplicateHint && status === "approved" ? "review" : status,
       confidence: Number(parsed?.["confidence"] ?? 50) || 50,
-      summary: String(parsed?.["summary"] ?? text.slice(0, 160) || "No summary"),
+      summary: String(parsed?.["summary"] ?? (text.slice(0, 160) || "No summary")),
       reasons: Array.isArray(parsed?.["reasons"])
         ? (parsed["reasons"] as unknown[]).map(String).slice(0, 3)
         : [],
