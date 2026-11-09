@@ -13,12 +13,12 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/profile")({
   head: () => ({
     meta: [
-      { title: "Profile: Quest Tbilisi" },
+      { title: "Profile: Lantern" },
       {
         name: "description",
-        content: "Your points, streak, badges and settings in Quest Tbilisi.",
+        content: "Your points, streak, badges and settings in Lantern.",
       },
-      { property: "og:title", content: "Profile: Quest Tbilisi" },
+      { property: "og:title", content: "Profile: Lantern" },
       { property: "og:description", content: "Your points, streak, badges and kilometers walked." },
     ],
   }),

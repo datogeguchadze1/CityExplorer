@@ -47,7 +47,7 @@ export const badges: Badge[] = [
   {
     id: "legend",
     icon: "🏆",
-    name: { ka: "თბილისის ლეგენდა", en: "Tbilisi legend" },
+    name: { ka: "ქალაქის ლეგენდა", en: "City legend" },
     description: { ka: "დააგროვე 24 ქულა", en: "Collect 24 points" },
     requiredPoints: 24,
   },

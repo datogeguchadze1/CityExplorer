@@ -14,12 +14,12 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/explorer")({
   head: () => ({
     meta: [
-      { title: "Tours: Quest Tbilisi" },
+      { title: "Tours: Lantern" },
       {
         name: "description",
         content: "Guided 3, 5 and 7 day routes through Tbilisi, or the full quest catalogue.",
       },
-      { property: "og:title", content: "Tours: Quest Tbilisi" },
+      { property: "og:title", content: "Tours: Lantern" },
       {
         property: "og:description",
         content: "Ready-made routes for visitors and a full catalogue.",

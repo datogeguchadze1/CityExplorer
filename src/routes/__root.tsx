@@ -77,10 +77,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Quest Tbilisi" },
-      { name: "description", content: "ყოველდღიური ქალაქური თამაში თბილისში" },
-      { property: "og:title", content: "Quest Tbilisi" },
-      { property: "og:description", content: "ყოველდღიური ქალაქური თამაში თბილისში" },
+      { title: "Lantern: daily city quests" },
+      {
+        name: "description",
+        content: "Daily quests across Georgia. Find the spot, take a photo, earn points.",
+      },
+      { property: "og:title", content: "Lantern: daily city quests" },
+      {
+        property: "og:description",
+        content: "Daily quests across Georgia. Find the spot, take a photo, earn points.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],

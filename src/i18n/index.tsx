@@ -5,8 +5,11 @@ export type Lang = "ka" | "en";
 export type Localized = { ka: string; en: string };
 
 const dict = {
-  "app.name": { ka: "ქვესთი თბილისი", en: "Quest Tbilisi" },
-  "app.tagline": { ka: "შენი ქალაქი — შენი თამაში", en: "Your city is the game" },
+  "app.name": { ka: "Lantern", en: "Lantern" },
+  "app.tagline": {
+    ka: "ყოველდღიური დავალებები საქართველოს ქალაქებში",
+    en: "Daily quests across Georgia",
+  },
 
   "nav.map": { ka: "დღეს", en: "Today" },
   "nav.leaderboard": { ka: "ლიდერბორდი", en: "Ranking" },
@@ -164,8 +167,8 @@ const dict = {
   "verify.seeRanking": { ka: "ლიდერბორდის ნახვა", en: "See the ranking" },
 
   "welcome.headline": {
-    ka: "გაიცანი თბილისი, დავალება დავალებით",
-    en: "Explore Tbilisi, one quest at a time",
+    ka: "გაიცანი შენი ქალაქი, დავალება დავალებით",
+    en: "Explore your city, one quest at a time",
   },
   "welcome.sub": {
     ka: "ყოველ დღე სამი ახალი დავალება გიჩნდება შენს გარშემო. მიდი ადგილზე, გადაიღე ფოტო და აიღე ქულები.",

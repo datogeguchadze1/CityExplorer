@@ -27,13 +27,13 @@ const diffText: Record<Difficulty, string> = {
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Quest Tbilisi: a daily city game" },
+      { title: "Lantern: a daily city game" },
       {
         name: "description",
         content:
           "Three new quests near you every day. Take a photo, earn points, climb the ranking.",
       },
-      { property: "og:title", content: "Quest Tbilisi: a daily city game" },
+      { property: "og:title", content: "Lantern: a daily city game" },
       {
         property: "og:description",
         content: "Three quests a day around you. Prove it with a photo and earn points.",

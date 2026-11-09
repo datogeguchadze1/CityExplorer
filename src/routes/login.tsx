@@ -5,7 +5,7 @@ import { useAuth } from "@/state/auth";
 import { useI18n } from "@/i18n";
 
 export const Route = createFileRoute("/login")({
-  head: () => ({ meta: [{ title: "Sign in: Quest Tbilisi" }] }),
+  head: () => ({ meta: [{ title: "Sign in: Lantern" }] }),
   component: LoginPage,
 });
 

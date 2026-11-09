@@ -12,13 +12,13 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/leaderboard")({
   head: () => ({
     meta: [
-      { title: "Ranking: Quest Tbilisi" },
+      { title: "Ranking: Lantern" },
       {
         name: "description",
         content: "City and district ranking, the season timer and prizes for the top 3.",
       },
-      { property: "og:title", content: "Ranking: Quest Tbilisi" },
-      { property: "og:description", content: "Who leads your district and all of Tbilisi." },
+      { property: "og:title", content: "Ranking: Lantern" },
+      { property: "og:description", content: "Who leads your city and every city." },
     ],
   }),
   component: RankingPage,

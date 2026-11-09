@@ -8,12 +8,12 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/welcome")({
   head: () => ({
     meta: [
-      { title: "Welcome: Quest Tbilisi" },
+      { title: "Welcome: Lantern" },
       {
         name: "description",
-        content: "How Quest Tbilisi works: daily quests, photo proof and a city-wide ranking.",
+        content: "How Lantern works: daily quests, photo proof and a city-wide ranking.",
       },
-      { property: "og:title", content: "Welcome: Quest Tbilisi" },
+      { property: "og:title", content: "Welcome: Lantern" },
       { property: "og:description", content: "Three steps and the city becomes a game." },
     ],
   }),

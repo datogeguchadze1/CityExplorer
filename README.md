@@ -1,6 +1,6 @@
-# City Quest Explorer
+# Lantern
 
-A gamified city-exploration web app (Tbilisi): daily map-based quests at three difficulties, photo proof, streaks, badges and a leaderboard.
+A gamified city-exploration web app for Georgian cities (Tbilisi, Rustavi, Batumi): daily map-based quests at three difficulties, photo proof, streaks, badges and a leaderboard.
 
 ## Stack
 
