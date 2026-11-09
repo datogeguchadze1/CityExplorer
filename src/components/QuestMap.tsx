@@ -29,18 +29,18 @@ export default function QuestMap({ center, quests, completed, onSelect }: Props)
       style: {
         version: 8,
         sources: {
-          osm: {
+          basemap: {
             type: "raster",
             tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
             tileSize: 256,
-            attribution: "© OpenStreetMap",
+            attribution: "© OpenStreetMap contributors",
           },
         },
-        layers: [{ id: "osm", type: "raster", source: "osm" }],
+        layers: [{ id: "basemap", type: "raster", source: "basemap" }],
       },
       center,
       zoom: 13.2,
-      attributionControl: false,
+      attributionControl: { compact: true },
     });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
     mapRef.current = map;
