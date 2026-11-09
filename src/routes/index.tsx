@@ -1,23 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { lazy, useMemo, useState } from "react";
-import { Check, ChevronRight, Clock, MapPin } from "lucide-react";
-import { AppShell } from "@/components/AppShell";
+import { lazy, useEffect, useMemo, useState } from "react";
+import { Clock, Loader2, Navigation } from "lucide-react";
+import { BottomNav, TopBar } from "@/components/AppShell";
 import { ClientOnly } from "@/components/ClientOnly";
 import { QuestSheet } from "@/components/QuestSheet";
-import { districts } from "@/data/districts";
-import { getQuests, type Quest } from "@/data/quests";
+import { nearbyQuests, type Quest } from "@/data/quests";
 import { useI18n } from "@/i18n";
 import { useProgress } from "@/state/progress";
-import { cn } from "@/lib/utils";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 
 const QuestMap = lazy(() => import("@/components/QuestMap"));
+
+const TBILISI: [number, number] = [44.793, 41.71];
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -26,113 +19,81 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "თბილისის რუკაზე ყოველდღე სამი ახალი დავალება: ქულები, სტრიკი და რაიონული ლიდერბორდი.",
+          "შენს გარშემო ყოველდღე სამი ახალი დავალება რუკაზე: ქულები, სტრიკი და ლიდერბორდი.",
       },
       { property: "og:title", content: "Quest Tbilisi — ყოველდღიური ქალაქური თამაში" },
       {
         property: "og:description",
-        content: "სამი დავალება ყოველ დღე შენს რაიონში. დაამტკიცე ფოტოთი, აიღე ქულები.",
+        content: "სამი დავალება ყოველ დღე შენს ირგვლივ. დაამტკიცე ფოტოთი, აიღე ქულები.",
       },
     ],
   }),
   component: MapPage,
 });
 
-const diffClass: Record<string, string> = {
-  easy: "bg-easy/15 text-easy border-easy/30",
-  medium: "bg-medium/15 text-medium border-medium/30",
-  hard: "bg-hard/15 text-hard border-hard/30",
-};
-
 function MapPage() {
-  const { t, loc } = useI18n();
-  const { districtId, setDistrict, completed } = useProgress();
+  const { t } = useI18n();
+  const { completed } = useProgress();
   const [selected, setSelected] = useState<Quest | null>(null);
+  const [center, setCenter] = useState<[number, number]>(TBILISI);
+  const [locating, setLocating] = useState(true);
 
-  const district = useMemo(
-    () => districts.find((d) => d.id === districtId) ?? districts[0]!,
-    [districtId],
-  );
-  const quests = useMemo(() => getQuests(district.id), [district.id]);
+  useEffect(() => {
+    if (!("geolocation" in navigator)) {
+      setLocating(false);
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setCenter([pos.coords.longitude, pos.coords.latitude]);
+        setLocating(false);
+      },
+      () => setLocating(false),
+      { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 },
+    );
+  }, []);
+
+  const quests = useMemo(() => nearbyQuests(center), [center]);
   const doneCount = quests.filter((q) => completed.includes(q.id)).length;
 
   return (
-    <AppShell className="space-y-4">
-      <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <h1 className="font-display text-xl font-bold">{t("map.today")}</h1>
-          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Clock className="size-3.5" /> {t("map.expires")} · {doneCount}/{quests.length}
-          </p>
-        </div>
-        <Select value={district.id} onValueChange={setDistrict}>
-          <SelectTrigger className="h-10 w-auto min-w-32 rounded-full border-border bg-card text-sm font-semibold">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent className="rounded-2xl">
-            {districts.map((d) => (
-              <SelectItem key={d.id} value={d.id}>
-                {loc(d.name)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      <div className="surface-card relative h-[46vh] min-h-72 overflow-hidden rounded-3xl">
+    <div className="flex h-[100dvh] flex-col bg-[image:var(--gradient-night)]">
+      <TopBar />
+      <main className="relative flex-1 overflow-hidden">
         <ClientOnly
-          fallback={
-            <div className="grid h-full place-items-center text-sm text-muted-foreground">
-              …
-            </div>
-          }
+          fallback={<div className="grid h-full place-items-center text-sm text-muted-foreground">…</div>}
         >
           <QuestMap
-            district={district}
+            center={center}
             quests={quests}
             completed={completed}
             onSelect={setSelected}
           />
         </ClientOnly>
-      </div>
 
-      <div className="space-y-3">
-        {quests.map((q) => {
-          const done = completed.includes(q.id);
-          return (
-            <button
-              key={q.id}
-              onClick={() => setSelected(q)}
-              className="surface-card flex w-full items-center gap-3 rounded-3xl p-4 text-left transition-transform active:scale-[0.99]"
-            >
-              <span
-                className={cn(
-                  "grid size-11 shrink-0 place-items-center rounded-2xl border text-base font-extrabold",
-                  diffClass[q.difficulty],
-                )}
-              >
-                {done ? <Check className="size-5" /> : q.points}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-display font-bold">{loc(q.title)}</span>
-                <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <MapPin className="size-3" />
-                  {loc(q.place)} · {q.distanceKm} km
+        <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-center p-3">
+          <div className="surface-card pointer-events-auto flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold shadow-lg">
+            {locating ? (
+              <>
+                <Loader2 className="size-3.5 animate-spin text-primary" />
+                {t("map.locating")}
+              </>
+            ) : (
+              <>
+                <Navigation className="size-3.5 text-primary" />
+                {t("map.today")} · {doneCount}/{quests.length}
+                <span className="flex items-center gap-1 font-normal text-muted-foreground">
+                  <Clock className="size-3" />
+                  {t("map.expires")}
                 </span>
-              </span>
-              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
-            </button>
-          );
-        })}
-        {doneCount === quests.length && (
-          <div className="surface-card rounded-3xl p-5 text-center">
-            <p className="font-display font-bold text-primary">{t("map.allDone")}</p>
-            <p className="mt-1 text-sm text-muted-foreground">{t("map.comeBack")}</p>
+              </>
+            )}
           </div>
-        )}
-      </div>
+        </div>
+      </main>
+      <BottomNav />
 
       <QuestSheet quest={selected} onOpenChange={(o) => !o && setSelected(null)} />
-    </AppShell>
+    </div>
   );
 }
