@@ -51,7 +51,7 @@ function frame(
   const bounds = new maplibregl.LngLatBounds(first, first);
   points.forEach((p) => bounds.extend(p));
   const cam = map.cameraForBounds(bounds, {
-    padding: { top: 150, bottom: 150, left: 50, right: 50 },
+    padding: { top: 90, bottom: 90, left: 40, right: 40 },
     maxZoom: opts.maxZoom,
   });
   map.easeTo({
@@ -189,7 +189,6 @@ export default function QuestMap({ center, quests, completed, selectedId, onSele
       pin.setAttribute("aria-label", quest.title.en);
       pin.addEventListener("click", (e) => {
         e.stopPropagation();
-        frame(map, [center, quest.coord], { pitch: 60, maxZoom: 16 });
         onSelect(quest);
       });
       const stem = document.createElement("div");
@@ -207,6 +206,16 @@ export default function QuestMap({ center, quests, completed, selectedId, onSele
       );
     });
   }, [quests, completed, center, onSelect]);
+
+  // Frame the player and the selected quest (from a pin tap or the quest list).
+  const latest = useRef({ center, quests });
+  latest.current = { center, quests };
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !selectedId) return;
+    const quest = latest.current.quests.find((q) => q.id === selectedId);
+    if (quest) frame(map, [latest.current.center, quest.coord], { pitch: 60, maxZoom: 16 });
+  }, [selectedId]);
 
   // Highlight the selected quest's marker.
   useEffect(() => {

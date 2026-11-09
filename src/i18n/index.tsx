@@ -8,12 +8,13 @@ const dict = {
   "app.name": { ka: "ქვესთი თბილისი", en: "Quest Tbilisi" },
   "app.tagline": { ka: "შენი ქალაქი — შენი თამაში", en: "Your city is the game" },
 
-  "nav.map": { ka: "რუკა", en: "Map" },
-  "nav.leaderboard": { ka: "ლიდერბორდი", en: "Leaderboard" },
-  "nav.explorer": { ka: "ტურისტი", en: "Explorer" },
+  "nav.map": { ka: "დღეს", en: "Today" },
+  "nav.leaderboard": { ka: "ლიდერბორდი", en: "Ranking" },
+  "nav.explorer": { ka: "ტურები", en: "Tours" },
   "nav.profile": { ka: "პროფილი", en: "Profile" },
 
   "common.points": { ka: "ქულა", en: "pts" },
+  "common.point": { ka: "ქულა", en: "pt" },
   "common.day": { ka: "დღე", en: "day" },
   "common.days": { ka: "დღე", en: "days" },
   "common.streak": { ka: "სტრიკი", en: "Streak" },
@@ -30,7 +31,10 @@ const dict = {
   "map.today": { ka: "დღევანდელი დავალებები", en: "Today's quests" },
   "map.expires": { ka: "იწურება შუაღამეს", en: "Expires at midnight" },
   "map.yourSpot": { ka: "შენ აქ ხარ", en: "You are here" },
-  "map.allDone": { ka: "ყველა დღევანდელი დავალება შესრულებულია!", en: "All of today's quests are done!" },
+  "map.allDone": {
+    ka: "ყველა დღევანდელი დავალება შესრულებულია!",
+    en: "All of today's quests are done!",
+  },
   "map.comeBack": { ka: "ხვალ ახალი სამი დაგხვდება", en: "Three new ones tomorrow" },
   "map.changeDistrict": { ka: "რაიონის შეცვლა", en: "Change district" },
   "map.recenter": { ka: "ჩემთან დაბრუნება", en: "Center on me" },
@@ -49,7 +53,7 @@ const dict = {
   "verify.location": { ka: "მდებარეობის შემოწმება", en: "Checking location" },
   "verify.time": { ka: "დროის ფანჯარა", en: "Time window" },
   "verify.photo": { ka: "ფოტოს ავთენტურობა", en: "Photo authenticity" },
-  "verify.success": { ka: "დადასტურდა!", en: "Verified!" },
+  "verify.success": { ka: "დავალება შესრულებულია!", en: "Quest complete!" },
   "verify.earned": { ka: "მიიღე", en: "You earned" },
   "verify.streakUp": { ka: "სტრიკი გაიზარდა", en: "Streak extended" },
   "verify.newBadge": { ka: "ახალი ბეიჯი!", en: "New badge!" },
@@ -61,17 +65,17 @@ const dict = {
   },
   "verify.rejected": { ka: "ფოტო უარყოფილია", en: "Photo rejected" },
   "verify.review": { ka: "საჭიროებს გადამოწმებას", en: "Needs review" },
-  "verify.proofPhoto": { ka: "დამადასტურებელი ფოტო", en: "Proof photo" },
-  "verify.selfie": { ka: "სელფი (არასავალდებულო)", en: "Selfie (optional)" },
-  "verify.aiChecking": { ka: "AI ამოწმებს ფოტოს…", en: "AI is checking your photo…" },
+  "verify.proofPhoto": { ka: "გადაიღე დამადასტურებელი ფოტო", en: "Take proof photo" },
+  "verify.selfie": { ka: "დაამატე სელფი", en: "Add a selfie" },
+  "verify.aiChecking": { ka: "ფოტოს ვამოწმებთ…", en: "Checking your photo…" },
   "verify.retry": { ka: "თავიდან ცდა", en: "Try again" },
-  "verify.submit": { ka: "დადასტურება", en: "Submit for verification" },
+  "verify.submit": { ka: "გაგზავნა", en: "Submit" },
   "verify.cameraOnly": {
-    ka: "მხოლოდ კამერიდან — გალერეიდან ატვირთვა დაბლოკილია",
-    en: "Camera only — gallery uploads are blocked",
+    ka: "მხოლოდ კამერიდან. გალერეიდან ატვირთვა დაბლოკილია, რომ ყველა დავალება რეალური იყოს.",
+    en: "Camera only. Photos from your gallery are blocked so every quest is real.",
   },
 
-  "lb.title": { ka: "ლიდერბორდი", en: "Leaderboard" },
+  "lb.title": { ka: "ლიდერბორდი", en: "Ranking" },
   "lb.district": { ka: "ჩემი რაიონი", en: "My district" },
   "lb.city": { ka: "თბილისი", en: "Tbilisi" },
   "lb.week": { ka: "კვირის", en: "This week" },
@@ -88,15 +92,15 @@ const dict = {
   "profile.badges": { ka: "ბეიჯები", en: "Badges" },
   "profile.calendar": { ka: "სტრიკის კალენდარი", en: "Streak calendar" },
   "profile.language": { ka: "ენა", en: "Language" },
-  "profile.reset": { ka: "დემოს განულება", en: "Reset demo" },
+  "profile.reset": { ka: "პროგრესის განულება", en: "Reset progress" },
   "profile.resetDone": { ka: "დემო განულდა", en: "Demo reset" },
 
-  "exp.title": { ka: "ტურისტის რეჟიმი", en: "Explorer mode" },
+  "exp.title": { ka: "ტურები", en: "Tours" },
   "exp.subtitle": {
-    ka: "აირჩიე მარშრუტი ან გახსენი დავალებების სრული კატალოგი",
-    en: "Pick a route or unlock the full quest catalogue",
+    ka: "რამდენიმე დღით ხარ ჩამოსული? ყოველი ტური დავალებების ნაკრებია, რომელიც დღითიდღე გაგატარებს ქალაქში.",
+    en: "Visiting for a few days? Each tour is a set of quests that walks you through the city, day by day.",
   },
-  "exp.routes": { ka: "მარშრუტები", en: "Routes" },
+  "exp.routes": { ka: "ტურები", en: "Tours" },
   "exp.catalogue": { ka: "სრული კატალოგი", en: "Full catalogue" },
   "exp.unlock": { ka: "გახსნა", en: "Unlock" },
   "exp.unlocked": { ka: "გახსნილია", en: "Unlocked" },
@@ -119,23 +123,101 @@ const dict = {
 
   "welcome.skip": { ka: "გამოტოვება", en: "Skip" },
   "welcome.next": { ka: "შემდეგი", en: "Next" },
-  "welcome.start": { ka: "დაწყება", en: "Start playing" },
-  "welcome.s1t": { ka: "ქალაქი შენი რუკაა", en: "The city is your map" },
+  "welcome.start": { ka: "თამაშის დაწყება", en: "Start playing" },
+  "welcome.s1t": { ka: "აირჩიე დავალება", en: "Pick a quest" },
   "welcome.s1d": {
-    ka: "ყოველ დღე შენს რაიონში სამი ახალი დავალება ჩნდება — ადვილი, საშუალო და რთული.",
-    en: "Every day three fresh quests appear near you — easy, medium and hard.",
+    ka: "ადვილი, საშუალო ან რთული. რაც უფრო შორსაა, მით მეტ ქულას იძლევა.",
+    en: "Easy, medium or hard. Harder quests are farther away and worth more.",
   },
-  "welcome.s2t": { ka: "დაამტკიცე ფოტოთი", en: "Prove it with a photo" },
+  "welcome.s2t": { ka: "იმოგზაურე და გადაიღე ფოტო", en: "Go there and take a photo" },
   "welcome.s2d": {
-    ka: "ადგილზე მისვლის შემდეგ გადაიღე ფოტო. მდებარეობა, დრო და ავთენტურობა ავტომატურად მოწმდება.",
-    en: "Snap a photo on the spot. Location, time and authenticity are checked automatically.",
+    ka: "გადაიღე კამერით ადგილზე. გალერეიდან ატვირთვა დაუშვებელია.",
+    en: "Use your camera on the spot. Gallery uploads aren't allowed.",
   },
-  "welcome.s3t": { ka: "აიღე რაიონი", en: "Own your district" },
+  "welcome.s3t": { ka: "მოაგროვე ქულები, შეინარჩუნე სტრიკი", en: "Earn points, keep your streak" },
   "welcome.s3d": {
-    ka: "ქულები, სტრიკი და რაიონული ლიდერბორდი. სეზონის ბოლოს ტოპ 3 პრიზს იღებს.",
-    en: "Points, streaks and a district leaderboard. Top 3 win prizes at season's end.",
+    ka: "აიწიე ლიდერბორდზე. სეზონის ბოლოს ტოპ 3 პრიზს იღებს.",
+    en: "Climb the ranking. The top 3 win prizes at the end of each season.",
   },
   "welcome.pick": { ka: "სად ცხოვრობ?", en: "Where do you live?" },
+
+  "today.newIn": { ka: "ახალი დავალებები", en: "New quests in" },
+  "today.progress": { ka: "{done}/{total} შესრულებულია", en: "{done} of {total} done" },
+  "today.legend": {
+    ka: "რიცხვი ნიშნავს, რამდენ ქულას იძლევა დავალება.",
+    en: "The number is the points a quest is worth.",
+  },
+  "today.toggle": { ka: "დავალებების ჩვენება ან დამალვა", en: "Show or hide today's quests" },
+  "today.allDone": {
+    ka: "დღევანდელი ყველა დავალება შესრულებულია. ხვალ ახლები დაგხვდება.",
+    en: "All of today's quests are done. New ones arrive tomorrow.",
+  },
+
+  "quest.showOnMap": { ka: "რუკაზე ჩვენება", en: "Show on map" },
+  "quest.proofTitle": { ka: "დაამტკიცე, რომ იქ იყავი", en: "Prove you were there" },
+  "quest.required": { ka: "სავალდებულო", en: "Required" },
+  "quest.optional": { ka: "არასავალდებულო", en: "Optional" },
+  "quest.submitFor": { ka: "გაგზავნა {n} ქულაზე", en: "Submit for {n} pts" },
+  "quest.accepted": { ka: "შენი ფოტო მიღებულია:", en: "Your photo was accepted for" },
+  "quest.left": { ka: "დღეს კიდევ {n}", en: "{n} to go today" },
+  "verify.nextQuest": { ka: "შემდეგი დავალება", en: "Next quest" },
+  "verify.seeRanking": { ka: "ლიდერბორდის ნახვა", en: "See the ranking" },
+
+  "welcome.headline": {
+    ka: "გაიცანი თბილისი, დავალება დავალებით",
+    en: "Explore Tbilisi, one quest at a time",
+  },
+  "welcome.sub": {
+    ka: "ყოველ დღე სამი ახალი დავალება გიჩნდება შენს გარშემო. მიდი ადგილზე, გადაიღე ფოტო და აიღე ქულები.",
+    en: "Three new quests appear near you every day. Visit the place, take a photo, earn points.",
+  },
+  "welcome.haveAccount": { ka: "უკვე გაქვს ანგარიში?", en: "Already have an account?" },
+  "welcome.signIn": { ka: "შესვლა", en: "Sign in" },
+
+  "lb.allTime": { ka: "ქულები მთელი დროის განმავლობაში", en: "All-time points" },
+  "lb.prizeLine": { ka: "ტოპ 3 იღებს სეზონის პრიზებს", en: "Top 3 win season prizes" },
+  "lb.position": { ka: "შენი ადგილი", en: "Your position" },
+  "lb.joinHint": {
+    ka: "შეასრულე დავალება და შეხვალ ლიდერბორდში",
+    en: "Complete a quest to join the ranking",
+  },
+
+  "profile.guest": { ka: "სტუმარი მოთამაშე", en: "Guest player" },
+  "profile.guestNote": {
+    ka: "პროგრესი ინახება მხოლოდ ამ მოწყობილობაზე",
+    en: "Progress is saved on this device only",
+  },
+  "profile.signIn": { ka: "შესვლა", en: "Sign in" },
+  "profile.signOut": { ka: "გასვლა", en: "Sign out" },
+  "profile.dayStreak": { ka: "დღიანი სტრიკი", en: "Day streak" },
+  "profile.next": { ka: "შემდეგი", en: "Next" },
+  "profile.allBadges": { ka: "ყველა ბეიჯი გახსნილია!", en: "All badges unlocked!" },
+  "profile.settings": { ka: "პარამეტრები", en: "Settings" },
+  "profile.myDistrict": { ka: "ჩემი რაიონი", en: "My district" },
+  "profile.savedOnline": {
+    ka: "პროგრესი ინახება შენს ანგარიშზე",
+    en: "Progress is saved to your account",
+  },
+
+  "auth.title": { ka: "შესვლა", en: "Sign in" },
+  "auth.create": { ka: "ანგარიშის შექმნა", en: "Create account" },
+  "auth.blurb": {
+    ka: "შეინახე ქულები, სტრიკი და ბეიჯები და ითამაშე ნებისმიერ მოწყობილობაზე.",
+    en: "Save your points, streak and badges so you never lose them, and play on any device.",
+  },
+  "auth.google": { ka: "გაგრძელება Google-ით", en: "Continue with Google" },
+  "auth.or": { ka: "ან ელფოსტით", en: "or use email" },
+  "auth.email": { ka: "ელფოსტა", en: "Email" },
+  "auth.password": { ka: "პაროლი", en: "Password" },
+  "auth.passwordHint": { ka: "მინიმუმ 6 სიმბოლო", en: "At least 6 characters" },
+  "auth.signUp": { ka: "რეგისტრაცია", en: "Sign up" },
+  "auth.noAccount": { ka: "ახალი ხარ?", en: "New here?" },
+  "auth.haveAccount": { ka: "უკვე გაქვს ანგარიში?", en: "Have an account?" },
+  "auth.guest": { ka: "გაგრძელება ანგარიშის გარეშე", en: "Continue without an account" },
+  "auth.confirm": {
+    ka: "დაადასტურე ელფოსტა, რომ ანგარიში გააქტიურდეს.",
+    en: "Check your email to confirm your account.",
+  },
 } as const;
 
 export type TKey = keyof typeof dict;
@@ -145,12 +227,14 @@ type I18nValue = {
   setLang: (l: Lang) => void;
   t: (key: TKey) => string;
   loc: (value: Localized) => string;
+  /** "1 pt", "2 pts" */
+  pts: (n: number) => string;
 };
 
 const I18nContext = createContext<I18nValue | null>(null);
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [lang, setLangState] = useState<Lang>("ka");
+  const [lang, setLangState] = useState<Lang>("en");
 
   useEffect(() => {
     const stored = window.localStorage.getItem("cq.lang");
@@ -164,9 +248,13 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 
   const t = useCallback((key: TKey) => dict[key][lang], [lang]);
   const loc = useCallback((value: Localized) => value[lang], [lang]);
+  const pts = useCallback(
+    (n: number) => `${n} ${dict[n === 1 ? "common.point" : "common.points"][lang]}`,
+    [lang],
+  );
 
   return (
-    <I18nContext.Provider value={{ lang, setLang, t, loc }}>{children}</I18nContext.Provider>
+    <I18nContext.Provider value={{ lang, setLang, t, loc, pts }}>{children}</I18nContext.Provider>
   );
 }
 

@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { Flame, Map, Trophy, Compass, User, Languages } from "lucide-react";
+import { Compass, Flame, Map, Trophy, User } from "lucide-react";
 import type { ReactNode } from "react";
 import { useI18n } from "@/i18n";
 import { useProgress } from "@/state/progress";
@@ -12,53 +12,54 @@ const navItems = [
   { to: "/profile", icon: User, key: "nav.profile" },
 ] as const;
 
-export function TopBar() {
-  const { t, lang, setLang } = useI18n();
+/** Page title on the left, streak and points on the right. */
+export function TopBar({ title }: { title: string }) {
+  const { t, pts } = useI18n();
   const { points, streak } = useProgress();
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border/60 bg-background/80 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 w-full max-w-3xl items-center gap-3 px-4">
-        <Link to="/" className="font-display text-base font-bold tracking-tight text-foreground">
-          {t("app.name")}
-        </Link>
-        <div className="ml-auto flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-sm font-semibold text-foreground">
-            <Flame className="size-4 text-primary" />
-            {streak}
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-[image:var(--gradient-primary)] px-3 py-1.5 text-sm font-bold text-primary-foreground shadow-[var(--shadow-glow)]">
-            {points}
-            <span className="text-xs font-medium opacity-80">{t("common.points")}</span>
-          </span>
-          <button
-            onClick={() => setLang(lang === "ka" ? "en" : "ka")}
-            aria-label="Language"
-            className="inline-flex size-9 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:text-foreground"
+    <header className="sticky top-0 z-30 border-b border-border bg-background">
+      <div className="mx-auto flex h-16 w-full max-w-3xl items-center justify-between gap-3 px-4">
+        <h1 className="truncate font-display text-[22px] font-bold tracking-tight">{title}</h1>
+        <div className="flex shrink-0 items-center gap-2">
+          <span
+            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-card px-3 text-sm font-semibold"
+            aria-label={`${streak} ${t("common.days")}`}
           >
-            <Languages className="size-4" />
-          </button>
+            <Flame className="size-[18px] text-primary" aria-hidden />
+            {streak} {t(streak === 1 ? "common.day" : "common.days")}
+          </span>
+          <span
+            className="inline-flex h-9 items-center rounded-full bg-primary px-3.5 text-sm font-bold text-primary-foreground"
+            aria-label={pts(points)}
+          >
+            {pts(points)}
+          </span>
         </div>
       </div>
     </header>
   );
 }
 
+/** Four tabs, each an icon plus a word. */
 export function BottomNav() {
   const { t } = useI18n();
   return (
-    <nav className="sticky bottom-0 z-30 border-t border-border/60 bg-background/90 backdrop-blur-xl">
-      <div className="mx-auto flex w-full max-w-3xl items-stretch px-2 pb-[env(safe-area-inset-bottom)]">
+    <nav
+      aria-label="Main"
+      className="sticky bottom-0 z-30 border-t border-border bg-sidebar pb-[env(safe-area-inset-bottom)]"
+    >
+      <div className="mx-auto grid w-full max-w-3xl grid-cols-4">
         {navItems.map(({ to, icon: Icon, key }) => (
           <Link
             key={to}
             to={to}
             activeOptions={{ exact: to === "/" }}
-            className="flex flex-1 flex-col items-center gap-1 py-3 text-muted-foreground transition-colors"
-            activeProps={{ className: "!text-primary" }}
+            className="flex h-[72px] flex-col items-center justify-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+            activeProps={{ className: "!text-primary font-semibold", "aria-current": "page" }}
           >
-            <Icon className="size-5" />
-            <span className="text-[11px] font-medium">{t(key)}</span>
+            <Icon className="size-6" aria-hidden />
+            {t(key)}
           </Link>
         ))}
       </div>
@@ -66,10 +67,18 @@ export function BottomNav() {
   );
 }
 
-export function AppShell({ children, className }: { children: ReactNode; className?: string }) {
+export function AppShell({
+  title,
+  children,
+  className,
+}: {
+  title: string;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <div className="flex min-h-screen flex-col bg-[image:var(--gradient-night)]">
-      <TopBar />
+    <div className="flex min-h-screen flex-col bg-background">
+      <TopBar title={title} />
       <main className={cn("mx-auto w-full max-w-3xl flex-1 px-4 py-5", className)}>{children}</main>
       <BottomNav />
     </div>

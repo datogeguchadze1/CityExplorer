@@ -1,44 +1,84 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { lazy, useEffect, useMemo, useState } from "react";
-import { Clock, Loader2, Navigation } from "lucide-react";
+import { Check, ChevronRight, ChevronUp, Clock } from "lucide-react";
 import { BottomNav, TopBar } from "@/components/AppShell";
 import { ClientOnly } from "@/components/ClientOnly";
 import { QuestSheet } from "@/components/QuestSheet";
-import { nearbyQuests, type Quest } from "@/data/quests";
+import { nearbyQuests, type Difficulty, type Quest } from "@/data/quests";
 import { useI18n } from "@/i18n";
+import { useAuth } from "@/state/auth";
 import { useProgress } from "@/state/progress";
+import { cn } from "@/lib/utils";
 
 const QuestMap = lazy(() => import("@/components/QuestMap"));
 
 const TBILISI: [number, number] = [44.793, 41.71];
 
+const diffBadge: Record<Difficulty, string> = {
+  easy: "bg-easy text-easy-foreground",
+  medium: "bg-medium text-medium-foreground",
+  hard: "bg-hard text-hard-foreground",
+};
+const diffText: Record<Difficulty, string> = {
+  easy: "text-easy",
+  medium: "text-medium",
+  hard: "text-hard",
+};
+
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Quest Tbilisi — ყოველდღიური ქალაქური თამაში" },
+      { title: "Quest Tbilisi: a daily city game" },
       {
         name: "description",
-        content: "შენს გარშემო ყოველდღე სამი ახალი დავალება რუკაზე: ქულები, სტრიკი და ლიდერბორდი.",
+        content:
+          "Three new quests near you every day. Take a photo, earn points, climb the ranking.",
       },
-      { property: "og:title", content: "Quest Tbilisi — ყოველდღიური ქალაქური თამაში" },
+      { property: "og:title", content: "Quest Tbilisi: a daily city game" },
       {
         property: "og:description",
-        content: "სამი დავალება ყოველ დღე შენს ირგვლივ. დაამტკიცე ფოტოთი, აიღე ქულები.",
+        content: "Three quests a day around you. Prove it with a photo and earn points.",
       },
     ],
   }),
-  component: MapPage,
+  component: TodayPage,
 });
 
-function MapPage() {
-  const { t } = useI18n();
-  const { completed } = useProgress();
+function TodayPage() {
+  const { t, loc } = useI18n();
+  const navigate = useNavigate();
+  const { user, loading } = useAuth();
+  const { completed, onboarded, ready } = useProgress();
   const [selected, setSelected] = useState<Quest | null>(null);
   // The quest we are routing to; stays set after the sheet closes so the route stays visible.
   const [activeId, setActiveId] = useState<string | null>(null);
   const [center, setCenter] = useState<[number, number]>(TBILISI);
   const [locating, setLocating] = useState(true);
   const [hasLocation, setHasLocation] = useState(false);
+  const [open, setOpen] = useState(true);
+  const [left, setLeft] = useState<{ h: number; m: number } | null>(null);
+
+  // First visit goes through the welcome screen.
+  useEffect(() => {
+    if (ready && !loading && !user && !onboarded) void navigate({ to: "/welcome" });
+  }, [ready, loading, user, onboarded, navigate]);
+
+  useEffect(() => {
+    if (window.innerHeight < 700) setOpen(false);
+  }, []);
+
+  useEffect(() => {
+    const tick = () => {
+      const now = new Date();
+      const midnight = new Date(now);
+      midnight.setHours(24, 0, 0, 0);
+      const mins = Math.max(0, Math.round((midnight.getTime() - now.getTime()) / 60000));
+      setLeft({ h: Math.floor(mins / 60), m: mins % 60 });
+    };
+    tick();
+    const id = setInterval(tick, 30000);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => {
     if (!("geolocation" in navigator)) {
@@ -58,53 +98,129 @@ function MapPage() {
 
   const quests = useMemo(() => nearbyQuests(center), [center]);
   const doneCount = quests.filter((q) => completed.includes(q.id)).length;
+  const allDone = doneCount === quests.length;
+
+  const openQuest = (q: Quest) => {
+    setSelected(q);
+    setActiveId(q.id);
+  };
 
   return (
-    <div className="flex h-[100dvh] flex-col bg-[image:var(--gradient-night)]">
-      <TopBar />
-      <main className="relative flex-1 overflow-hidden">
-        <ClientOnly
-          fallback={
-            <div className="grid h-full place-items-center text-sm text-muted-foreground">…</div>
-          }
-        >
-          <QuestMap
-            center={center}
-            quests={quests}
-            completed={completed}
-            selectedId={activeId}
-            onSelect={(q) => {
-              setSelected(q);
-              setActiveId(q.id);
-            }}
-          />
-        </ClientOnly>
+    <div className="flex h-[100dvh] flex-col bg-background">
+      <TopBar title={t("nav.map")} />
 
-        <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-center p-3">
-          <div className="surface-card pointer-events-auto flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold shadow-lg">
-            {locating ? (
-              <>
-                <Loader2 className="size-3.5 animate-spin text-primary" />
-                {t("map.locating")}
-              </>
-            ) : (
-              <>
-                <Navigation className="size-3.5 text-primary" />
-                {t("map.today")} · {doneCount}/{quests.length}
-                <span className="flex items-center gap-1 font-normal text-muted-foreground">
-                  <Clock className="size-3" />
-                  {t("map.expires")}
-                </span>
-              </>
-            )}
-          </div>
+      <main className="flex min-h-0 flex-1 flex-col">
+        <div className="relative min-h-0 flex-1">
+          <ClientOnly
+            fallback={
+              <div className="grid h-full place-items-center text-sm text-muted-foreground">…</div>
+            }
+          >
+            <QuestMap
+              center={center}
+              quests={quests}
+              completed={completed}
+              selectedId={activeId}
+              onSelect={openQuest}
+            />
+          </ClientOnly>
         </div>
+
+        <section
+          aria-label={t("map.today")}
+          className="shrink-0 rounded-t-3xl border-t border-border bg-background px-4 pb-3 pt-2 shadow-[0_-12px_28px_rgba(0,0,0,0.35)]"
+        >
+          <button
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            aria-expanded={open}
+            aria-label={t("today.toggle")}
+            className="flex w-full items-center justify-between gap-3 py-2 text-left"
+          >
+            <span>
+              <span className="block font-display text-xl font-semibold">{t("map.today")}</span>
+              <span className="mt-0.5 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                <Clock className="size-3.5" aria-hidden />
+                {locating
+                  ? t("map.locating")
+                  : left
+                    ? `${t("today.newIn")} ${left.h} h ${left.m} min`
+                    : ""}
+              </span>
+            </span>
+            <span className="flex items-center gap-2 text-sm font-semibold text-muted-foreground">
+              {t("today.progress")
+                .replace("{done}", String(doneCount))
+                .replace("{total}", String(quests.length))}
+              <ChevronUp
+                className={cn("size-5 transition-transform", open && "rotate-180")}
+                aria-hidden
+              />
+            </span>
+          </button>
+
+          {open && (
+            <>
+              {allDone && (
+                <p className="mt-2 rounded-xl bg-easy/15 px-3 py-2 text-sm font-medium text-easy">
+                  {t("today.allDone")}
+                </p>
+              )}
+              <ul className="mt-2 space-y-2">
+                {quests.map((q) => {
+                  const done = completed.includes(q.id);
+                  return (
+                    <li key={q.id}>
+                      <button
+                        type="button"
+                        onClick={() => openQuest(q)}
+                        className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-border bg-card px-3 py-2.5 text-left transition-colors hover:bg-secondary"
+                      >
+                        <span
+                          className={cn(
+                            "grid size-10 shrink-0 place-items-center rounded-full font-display text-[17px] font-bold",
+                            diffBadge[q.difficulty],
+                            done && "opacity-60",
+                          )}
+                        >
+                          {done ? <Check className="size-5" aria-hidden /> : q.points}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span
+                            className={cn(
+                              "block truncate text-[15px] font-semibold",
+                              done && "text-muted-foreground line-through",
+                            )}
+                          >
+                            {loc(q.title)}
+                          </span>
+                          <span className="mt-0.5 block text-[13px] text-muted-foreground">
+                            <span className={cn("font-semibold", diffText[q.difficulty])}>
+                              {t(`diff.${q.difficulty}` as "diff.easy")}
+                            </span>{" "}
+                            · {q.distanceKm} km {t("quest.away")}
+                          </span>
+                        </span>
+                        <ChevronRight
+                          className="size-5 shrink-0 text-muted-foreground"
+                          aria-hidden
+                        />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="mt-2 text-center text-xs text-muted-foreground">{t("today.legend")}</p>
+            </>
+          )}
+        </section>
       </main>
       <BottomNav />
 
       <QuestSheet
         quest={selected}
         hasLocation={hasLocation}
+        remaining={quests.length - doneCount}
         onOpenChange={(o) => !o && setSelected(null)}
       />
     </div>

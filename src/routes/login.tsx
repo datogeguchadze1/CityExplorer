@@ -1,15 +1,19 @@
 import { useState, type FormEvent } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { ChevronLeft } from "lucide-react";
 import { useAuth } from "@/state/auth";
+import { useI18n } from "@/i18n";
 
 export const Route = createFileRoute("/login")({
-  head: () => ({ meta: [{ title: "Sign in — Quest Tbilisi" }] }),
+  head: () => ({ meta: [{ title: "Sign in: Quest Tbilisi" }] }),
   component: LoginPage,
 });
 
+const field =
+  "h-[52px] w-full rounded-2xl border border-border bg-card px-4 text-base text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:outline-none";
+
 function LoginPage() {
+  const { t } = useI18n();
   const { signInWithEmail, signUpWithEmail, signInWithGoogle } = useAuth();
   const navigate = useNavigate();
   const [mode, setMode] = useState<"in" | "up">("in");
@@ -27,39 +31,115 @@ function LoginPage() {
         ? await signInWithEmail(email, password)
         : await signUpWithEmail(email, password);
     if (err) return setError(err);
-    if (mode === "up") return setInfo("Check your email to confirm your account.");
+    if (mode === "up") return setInfo(t("auth.confirm"));
     void navigate({ to: "/" });
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-sm flex-col justify-center gap-4 p-6">
-      <h1 className="text-2xl font-bold">{mode === "in" ? "Sign in" : "Create account"}</h1>
-      <form onSubmit={submit} className="flex flex-col gap-3">
-        <Input
-          type="email"
-          placeholder="Email"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          required
-        />
-        <Input
-          type="password"
-          placeholder="Password"
-          minLength={6}
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          required
-        />
-        <Button type="submit">{mode === "in" ? "Sign in" : "Sign up"}</Button>
-      </form>
-      <Button variant="outline" onClick={async () => setError(await signInWithGoogle())}>
-        Continue with Google
-      </Button>
-      {error && <p className="text-sm text-destructive">{error}</p>}
-      {info && <p className="text-sm text-muted-foreground">{info}</p>}
-      <button className="text-sm underline" onClick={() => setMode(mode === "in" ? "up" : "in")}>
-        {mode === "in" ? "No account? Sign up" : "Have an account? Sign in"}
-      </button>
+    <main className="min-h-screen bg-background px-6 pb-6 pt-5">
+      <div className="mx-auto flex min-h-[calc(100vh-2.75rem)] w-full max-w-md flex-col">
+        <Link
+          to="/welcome"
+          className="-ml-1.5 flex h-11 w-24 items-center gap-1 text-[15px] font-medium text-muted-foreground hover:text-foreground"
+        >
+          <ChevronLeft className="size-5" aria-hidden /> {t("common.back")}
+        </Link>
+
+        <div className="mt-9">
+          <img src="/favicon.svg" alt="" className="size-12 rounded-xl" />
+          <h1 className="mt-5 font-display text-[32px] font-bold tracking-tight">
+            {mode === "in" ? t("auth.title") : t("auth.create")}
+          </h1>
+          <p className="mt-2 text-[15px] leading-relaxed text-muted-foreground">
+            {t("auth.blurb")}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={async () => setError(await signInWithGoogle())}
+          className="mt-8 flex h-[54px] items-center justify-center gap-3 rounded-2xl border border-border bg-card text-base font-semibold transition-colors hover:bg-secondary"
+        >
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M21.6 12.2c0-.7-.1-1.4-.2-2H12v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3zM12 22c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H3.1v2.6A10 10 0 0 0 12 22zM6.4 13.9a6 6 0 0 1 0-3.8V7.5H3.1a10 10 0 0 0 0 9zM12 6c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 3.1 7.5l3.3 2.6C7.200 7.800 9.400 6 12 6z"
+            />
+          </svg>
+          {t("auth.google")}
+        </button>
+
+        <div className="my-5 flex items-center gap-3 text-[13px] text-muted-foreground">
+          <span className="h-px flex-1 bg-border" />
+          {t("auth.or")}
+          <span className="h-px flex-1 bg-border" />
+        </div>
+
+        <form onSubmit={submit} className="flex flex-col gap-3.5">
+          <div>
+            <label htmlFor="email" className="mb-1.5 block text-sm font-medium">
+              {t("auth.email")}
+            </label>
+            <input
+              id="email"
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              className={field}
+            />
+          </div>
+          <div>
+            <label htmlFor="pw" className="mb-1.5 block text-sm font-medium">
+              {t("auth.password")}
+            </label>
+            <input
+              id="pw"
+              type="password"
+              autoComplete={mode === "in" ? "current-password" : "new-password"}
+              placeholder={t("auth.passwordHint")}
+              minLength={6}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              className={field}
+            />
+          </div>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          {info && <p className="text-sm text-muted-foreground">{info}</p>}
+          <button
+            type="submit"
+            className="mt-1.5 h-[54px] rounded-2xl bg-primary font-display text-[17px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+          >
+            {mode === "in" ? t("auth.title") : t("auth.signUp")}
+          </button>
+        </form>
+
+        <div className="flex-1" />
+
+        <div className="mt-6 text-center text-sm text-muted-foreground">
+          {mode === "in" ? t("auth.noAccount") : t("auth.haveAccount")}{" "}
+          <button
+            type="button"
+            onClick={() => setMode(mode === "in" ? "up" : "in")}
+            className="inline-flex min-h-11 items-center font-semibold text-primary underline"
+          >
+            {mode === "in" ? t("auth.create") : t("auth.title")}
+          </button>
+        </div>
+        <Link
+          to="/"
+          className="flex h-11 items-center justify-center text-sm font-medium text-muted-foreground hover:text-foreground"
+        >
+          {t("auth.guest")}
+        </Link>
+      </div>
     </main>
   );
 }

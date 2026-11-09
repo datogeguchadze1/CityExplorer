@@ -1,7 +1,5 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
-import { Camera, Map, Trophy } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { Globe } from "lucide-react";
 import { districts } from "@/data/districts";
 import { useI18n } from "@/i18n";
 import { useProgress } from "@/state/progress";
@@ -10,101 +8,116 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/welcome")({
   head: () => ({
     meta: [
-      { title: "დაწყება — Quest Tbilisi" },
+      { title: "Welcome: Quest Tbilisi" },
       {
         name: "description",
-        content: "როგორ მუშაობს Quest Tbilisi: ყოველდღიური დავალებები, ფოტო-დადასტურება, ლიდერბორდი.",
+        content: "How Quest Tbilisi works: daily quests, photo proof and a city-wide ranking.",
       },
-      { property: "og:title", content: "დაწყება — Quest Tbilisi" },
-      { property: "og:description", content: "სამი ნაბიჯი და ქალაქი თამაშად იქცევა." },
+      { property: "og:title", content: "Welcome: Quest Tbilisi" },
+      { property: "og:description", content: "Three steps and the city becomes a game." },
     ],
   }),
   component: WelcomePage,
 });
 
 function WelcomePage() {
-  const { t, loc } = useI18n();
+  const { t, loc, lang, setLang } = useI18n();
   const { setDistrict, districtId, finishOnboarding } = useProgress();
   const navigate = useNavigate();
-  const [step, setStep] = useState(0);
 
-  const slides = [
-    { icon: Map, title: t("welcome.s1t"), body: t("welcome.s1d") },
-    { icon: Camera, title: t("welcome.s2t"), body: t("welcome.s2d") },
-    { icon: Trophy, title: t("welcome.s3t"), body: t("welcome.s3d") },
+  const steps = [
+    { title: t("welcome.s1t"), body: t("welcome.s1d") },
+    { title: t("welcome.s2t"), body: t("welcome.s2d") },
+    { title: t("welcome.s3t"), body: t("welcome.s3d") },
   ];
 
   const start = () => {
     finishOnboarding();
-    navigate({ to: "/" });
+    void navigate({ to: "/" });
   };
 
-  const last = step === slides.length;
-  const slide = slides[Math.min(step, slides.length - 1)]!;
-
   return (
-    <div className="flex min-h-screen flex-col bg-[image:var(--gradient-night)] px-6 py-10">
-      <div className="mx-auto flex w-full max-w-md flex-1 flex-col">
+    <div className="min-h-screen bg-background px-6 pb-6 pt-7">
+      <div className="mx-auto flex min-h-[calc(100vh-3.25rem)] w-full max-w-md flex-col">
         <div className="flex items-center justify-between">
-          <span className="font-display font-bold">{t("app.name")}</span>
-          <button onClick={start} className="text-sm text-muted-foreground">
-            {t("welcome.skip")}
+          <div className="flex items-center gap-2.5">
+            <img src="/favicon.svg" alt="" className="size-8 rounded-lg" />
+            <span className="font-display text-lg font-semibold">{t("app.name")}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setLang(lang === "en" ? "ka" : "en")}
+            aria-label="Change language"
+            className="inline-flex h-11 items-center gap-2 rounded-full border border-border px-3.5 text-sm font-medium transition-colors hover:bg-secondary"
+          >
+            <Globe className="size-[18px] text-muted-foreground" aria-hidden />
+            {lang === "en" ? "EN" : "ქარ"}
           </button>
         </div>
 
-        <div className="flex flex-1 flex-col justify-center">
-          {!last ? (
-            <div key={step} className="animate-pop text-center">
-              <div className="animate-float mx-auto grid size-24 place-items-center rounded-[2rem] bg-[image:var(--gradient-primary)] shadow-[var(--shadow-glow)]">
-                <slide.icon className="size-11 text-primary-foreground" />
+        <h1 className="mt-7 font-display text-[32px] font-bold leading-[1.12] tracking-tight">
+          {t("welcome.headline")}
+        </h1>
+        <p className="mt-2.5 text-[15px] leading-relaxed text-muted-foreground">
+          {t("welcome.sub")}
+        </p>
+
+        <ol className="mt-5 space-y-2.5">
+          {steps.map((s, i) => (
+            <li
+              key={s.title}
+              className="flex items-start gap-3.5 rounded-2xl border border-border bg-card p-3.5"
+            >
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary font-display text-[15px] font-bold text-primary-foreground">
+                {i + 1}
+              </span>
+              <div>
+                <p className="text-[15px] font-semibold">{s.title}</p>
+                <p className="mt-0.5 text-sm leading-snug text-muted-foreground">{s.body}</p>
               </div>
-              <h1 className="mt-8 font-display text-3xl font-extrabold leading-tight">
-                {slide.title}
-              </h1>
-              <p className="mt-3 text-base leading-relaxed text-muted-foreground">{slide.body}</p>
-            </div>
-          ) : (
-            <div className="animate-pop">
-              <h1 className="text-center font-display text-2xl font-extrabold">
-                {t("welcome.pick")}
-              </h1>
-              <div className="mt-6 grid grid-cols-2 gap-3">
-                {districts.map((d) => (
-                  <button
-                    key={d.id}
-                    onClick={() => setDistrict(d.id)}
-                    className={cn(
-                      "surface-card rounded-2xl px-4 py-4 text-sm font-semibold transition",
-                      districtId === d.id && "border-primary/60 text-primary",
-                    )}
-                  >
-                    {loc(d.name)}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+            </li>
+          ))}
+        </ol>
+
+        <h2 className="mt-5 text-[15px] font-semibold">{t("welcome.pick")}</h2>
+        <div className="mt-2.5 flex flex-wrap gap-2">
+          {districts.map((d) => {
+            const on = districtId === d.id;
+            return (
+              <button
+                key={d.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => setDistrict(d.id)}
+                className={cn(
+                  "h-11 rounded-full border px-[18px] text-sm transition-colors",
+                  on
+                    ? "border-2 border-primary bg-secondary font-semibold"
+                    : "border-border font-medium hover:bg-secondary",
+                )}
+              >
+                {loc(d.name)}
+              </button>
+            );
+          })}
         </div>
 
-        <div className="space-y-4">
-          <div className="flex justify-center gap-2">
-            {[0, 1, 2, 3].map((i) => (
-              <span
-                key={i}
-                className={cn(
-                  "h-1.5 rounded-full transition-all",
-                  i === step ? "w-6 bg-primary" : "w-1.5 bg-muted",
-                )}
-              />
-            ))}
-          </div>
-          <Button
-            className="h-13 w-full rounded-2xl bg-[image:var(--gradient-primary)] py-4 text-base font-bold text-primary-foreground shadow-[var(--shadow-glow)] hover:opacity-90"
-            onClick={() => (last ? start() : setStep((s) => s + 1))}
-          >
-            {last ? t("welcome.start") : t("welcome.next")}
-          </Button>
-        </div>
+        <div className="flex-1" />
+
+        <button
+          type="button"
+          onClick={start}
+          className="mt-6 h-[54px] w-full rounded-2xl bg-primary font-display text-[17px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+        >
+          {t("welcome.start")}
+        </button>
+        <Link
+          to="/login"
+          className="mt-1.5 flex h-11 items-center justify-center text-sm text-muted-foreground"
+        >
+          {t("welcome.haveAccount")}
+          <span className="ml-1.5 font-medium text-primary underline">{t("welcome.signIn")}</span>
+        </Link>
       </div>
     </div>
   );

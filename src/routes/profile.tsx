@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { Flame, Footprints, Star, Target } from "lucide-react";
+import { Award, Flame, Lock, User } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { badgeIcons } from "@/components/QuestSheet";
 import { Button } from "@/components/ui/button";
 import { badges } from "@/data/badges";
 import { districts } from "@/data/districts";
@@ -12,134 +13,171 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/profile")({
   head: () => ({
     meta: [
-      { title: "პროფილი — Quest Tbilisi" },
+      { title: "Profile: Quest Tbilisi" },
       {
         name: "description",
-        content: "სტრიკის კალენდარი, ბეიჯების კოლექცია და შენი სტატისტიკა თამაშში.",
+        content: "Your points, streak, badges and settings in Quest Tbilisi.",
       },
-      { property: "og:title", content: "პროფილი — Quest Tbilisi" },
-      { property: "og:description", content: "შენი ქულები, სტრიკი, ბეიჯები და გავლილი კილომეტრები." },
+      { property: "og:title", content: "Profile: Quest Tbilisi" },
+      { property: "og:description", content: "Your points, streak, badges and kilometers walked." },
     ],
   }),
   component: ProfilePage,
 });
 
 function ProfilePage() {
-  const { t, loc, lang, setLang } = useI18n();
-  const { points, streak, km, completed, days, districtId, reset } = useProgress();
+  const { t, loc, lang, setLang, pts } = useI18n();
+  const { points, streak, km, completed, districtId, setDistrict, reset } = useProgress();
   const { user, signOut } = useAuth();
-  const district = districts.find((d) => d.id === districtId);
 
-  const now = new Date();
-  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const today = now.getDate();
+  const next = badges.find((b) => b.requiredPoints > points);
+  const pct = next ? Math.min(100, Math.max(4, (points / next.requiredPoints) * 100)) : 100;
 
   const stats = [
-    { icon: Star, label: t("profile.totalPoints"), value: points },
-    { icon: Target, label: t("profile.questsDone"), value: completed.length },
-    { icon: Footprints, label: t("profile.distance"), value: km },
+    { label: t("profile.totalPoints"), value: points, flame: false },
+    { label: t("profile.questsDone"), value: completed.length, flame: false },
+    { label: t("profile.dayStreak"), value: streak, flame: true },
+    { label: t("profile.distance"), value: km, flame: false },
   ];
 
   return (
-    <AppShell className="space-y-5">
-      <div className="surface-card flex items-center gap-4 rounded-3xl p-5">
-        <span className="grid size-16 place-items-center rounded-full bg-[image:var(--gradient-primary)] text-3xl">
-          🎒
+    <AppShell title={t("profile.title")}>
+      <section className="flex items-center gap-3.5 rounded-[18px] border border-border bg-card p-3.5">
+        <span className="grid size-12 shrink-0 place-items-center rounded-full bg-secondary">
+          <User className="size-6 text-muted-foreground" aria-hidden />
         </span>
-        <div>
-          <p className="font-display text-lg font-bold">{t("lb.you")}</p>
-          <p className="text-sm text-muted-foreground">{district ? loc(district.name) : ""}</p>
-          <p className="mt-1 inline-flex items-center gap-1.5 text-sm font-semibold text-primary">
-            <Flame className="size-4" /> {streak} {t("common.days")}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-base font-semibold">
+            {user ? (user.email ?? t("profile.guest")) : t("profile.guest")}
+          </p>
+          <p className="text-[13px] text-muted-foreground">
+            {user ? t("profile.savedOnline") : t("profile.guestNote")}
           </p>
         </div>
-      </div>
+        {user ? (
+          <Button
+            variant="outline"
+            className="h-11 shrink-0 rounded-[14px] px-4"
+            onClick={() => void signOut()}
+          >
+            {t("profile.signOut")}
+          </Button>
+        ) : (
+          <Button
+            asChild
+            className="h-11 shrink-0 rounded-[14px] bg-primary px-4 font-semibold text-primary-foreground hover:bg-primary/90"
+          >
+            <Link to="/login">{t("profile.signIn")}</Link>
+          </Button>
+        )}
+      </section>
 
-      <div className="grid grid-cols-3 gap-3">
+      <dl className="mt-3 grid grid-cols-2 gap-2">
         {stats.map((s) => (
-          <div key={s.label} className="surface-card rounded-3xl p-4 text-center">
-            <s.icon className="mx-auto size-4 text-primary" />
-            <p className="mt-2 font-display text-xl font-extrabold">{s.value}</p>
-            <p className="text-[11px] leading-tight text-muted-foreground">{s.label}</p>
+          <div key={s.label} className="rounded-2xl border border-border bg-card px-3.5 py-3">
+            <dt className="text-[13px] text-muted-foreground">{s.label}</dt>
+            <dd className="mt-0.5 flex items-center gap-1.5 font-display text-[26px] font-bold">
+              {s.flame && <Flame className="size-[22px] text-primary" aria-hidden />}
+              {s.value}
+            </dd>
           </div>
         ))}
-      </div>
+      </dl>
 
-      <div className="surface-card rounded-3xl p-5">
-        <p className="font-display font-bold">{t("profile.calendar")}</p>
-        <div className="mt-3 grid grid-cols-7 gap-1.5">
-          {Array.from({ length: daysInMonth }, (_, i) => i + 1).map((d) => (
-            <span
-              key={d}
-              className={cn(
-                "grid aspect-square place-items-center rounded-xl text-xs font-semibold",
-                days.includes(d)
-                  ? "bg-[image:var(--gradient-primary)] text-primary-foreground"
-                  : "bg-secondary/60 text-muted-foreground",
-                d === today && !days.includes(d) && "ring-1 ring-primary/60",
-                d > today && "opacity-40",
-              )}
-            >
-              {d}
-            </span>
-          ))}
-        </div>
-      </div>
-
-      <div className="surface-card rounded-3xl p-5">
-        <p className="font-display font-bold">{t("profile.badges")}</p>
-        <div className="mt-3 grid grid-cols-3 gap-3">
-          {badges.map((b) => {
-            const unlocked = points >= b.requiredPoints;
-            return (
-              <div
-                key={b.id}
-                className={cn(
-                  "rounded-2xl border border-border/60 p-3 text-center transition",
-                  unlocked ? "bg-primary/10" : "bg-background/30 opacity-45 grayscale",
-                )}
-              >
-                <p className="text-2xl">{b.icon}</p>
-                <p className="mt-1 text-[11px] font-semibold leading-tight">{loc(b.name)}</p>
-                <p className="mt-0.5 text-[10px] text-muted-foreground">
-                  {b.requiredPoints} {t("common.points")}
-                </p>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      <div className="mb-3 flex items-center gap-3 rounded-2xl border p-3 text-sm">
-        {user ? (
+      <h2 className="mb-2 mt-5 font-display text-lg font-semibold">{t("profile.badges")}</h2>
+      <div className="rounded-2xl border border-border bg-card px-3.5 py-3">
+        {next ? (
           <>
-            <span className="flex-1 truncate">{user.email}</span>
-            <Button variant="outline" size="sm" onClick={() => void signOut()}>
-              Sign out
-            </Button>
+            <div className="flex justify-between text-sm font-semibold">
+              <span>
+                {t("profile.next")}: {loc(next.name)}
+              </span>
+              <span className="font-medium text-muted-foreground">
+                {points} / {pts(next.requiredPoints)}
+              </span>
+            </div>
+            <div
+              className="mt-2 h-2 rounded bg-sidebar"
+              role="progressbar"
+              aria-valuemin={0}
+              aria-valuemax={next.requiredPoints}
+              aria-valuenow={points}
+            >
+              <div className="h-2 rounded bg-primary" style={{ width: `${pct}%` }} />
+            </div>
+            <p className="mt-2 text-[13px] text-muted-foreground">{loc(next.description)}</p>
           </>
         ) : (
-          <>
-            <span className="flex-1">Sign in to save your progress online</span>
-            <Button asChild size="sm">
-              <Link to="/login">Sign in</Link>
-            </Button>
-          </>
+          <p className="text-sm font-semibold">{t("profile.allBadges")}</p>
         )}
       </div>
 
-      <div className="flex gap-3">
-        <Button
-          variant="secondary"
-          className="h-11 flex-1 rounded-2xl"
-          onClick={() => setLang(lang === "ka" ? "en" : "ka")}
+      <ul className="mt-2 grid grid-cols-3 gap-2">
+        {badges.map((b) => {
+          const unlocked = points >= b.requiredPoints;
+          const Icon = badgeIcons[b.id] ?? Award;
+          return (
+            <li
+              key={b.id}
+              className={cn(
+                "rounded-2xl border border-border px-1.5 py-2.5 text-center",
+                unlocked ? "bg-card" : "bg-sidebar",
+              )}
+            >
+              <span
+                className={cn(
+                  "mx-auto grid size-8 place-items-center rounded-full",
+                  unlocked ? "bg-gold" : "bg-secondary",
+                )}
+              >
+                {unlocked ? (
+                  <Icon className="size-4 text-medium-foreground" aria-hidden />
+                ) : (
+                  <Lock className="size-4 text-muted-foreground" aria-label={t("common.locked")} />
+                )}
+              </span>
+              <p className="mt-1.5 text-xs font-semibold leading-tight">{loc(b.name)}</p>
+              <p className="text-xs text-muted-foreground">{pts(b.requiredPoints)}</p>
+            </li>
+          );
+        })}
+      </ul>
+
+      <h2 className="mb-2 mt-5 font-display text-lg font-semibold">{t("profile.settings")}</h2>
+      <div className="divide-y divide-border rounded-2xl border border-border bg-card">
+        <button
+          type="button"
+          onClick={() => setLang(lang === "en" ? "ka" : "en")}
+          className="flex h-[52px] w-full items-center justify-between px-3.5 text-[15px] font-medium"
         >
-          {t("profile.language")}: {lang === "ka" ? "ქართული" : "English"}
-        </Button>
-        <Button variant="outline" className="h-11 flex-1 rounded-2xl" onClick={reset}>
-          {t("profile.reset")}
-        </Button>
+          {t("profile.language")}
+          <span className="text-sm text-muted-foreground">
+            {lang === "en" ? "English" : "ქართული"}
+          </span>
+        </button>
+        <label className="flex h-[52px] items-center justify-between px-3.5 text-[15px] font-medium">
+          {t("profile.myDistrict")}
+          <select
+            value={districtId}
+            onChange={(e) => setDistrict(e.target.value)}
+            className="h-9 rounded-lg border border-border bg-sidebar px-2 text-sm text-foreground"
+          >
+            {districts.map((d) => (
+              <option key={d.id} value={d.id}>
+                {loc(d.name)}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
+
+      <button
+        type="button"
+        onClick={reset}
+        className="mt-4 flex h-11 w-full items-center justify-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+      >
+        {t("profile.reset")}
+      </button>
     </AppShell>
   );
 }
