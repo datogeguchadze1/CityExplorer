@@ -1,24 +1,21 @@
 # City Quest Explorer
 
-მოკლედ ასეთი იდეა მაქვს. ვთქვათ არის აპლიკაცია სადაც გხვდეა რუკა, მაგალითად თბილისის. ამ რუაზე ყოველ დღე გხვდეა ახალ ახალი დავალებები ვთქვათ თუ ცხოვრობ ვაკეში დაგხვდება სამი სირთულის დავალება, ადვილი შენთან ახლოს ვაკეში , საშუალო ვაკესთან ახლოს , და რთული შორს შედარეით, შესაბამისად იქნება ქულებიც განაწილებული სიტყვაზე რომ ვთქვათ ადვილზე 1 ქულა საშუალოზე 2 და რთულზე 3. ასევე იქნება ლიდერბორდი და სტრიკის სისტემა. დავალების შესრულების დადასტურება მოხდება ფოტოთი (შეიძლება სელფის ტიპითაც რადგან დადასტურდეს ვინაობა და ფოტოს ავთენტურობა). ასევე შეიძლება გაკეთდეს ტურისტების მხარეც ფასიანი. სადაც იქნება აბსოლიტურად ყველა დავალება რასაც მოთამაშეები შეხვდებიან თამაშის განმალობაში, ასე იმიტომ ვფიქრობ რომ ტურისტი რომაა ჩამოსული 5 დღით თვითონვე შეეძლოს ამორჩევა რისის შესრულება უნდა და ფასიანი იმიტომ უნდა იყოს რომ ნებისმიერმა მოთამაშემ არ შეძლოს ანხვა და დავალების წინასწარ განსაზღვრა. ნუ რათქმაუნდა პირველ 3 ადამიანს ლიდერბორდში შეიძლება რაიმე პირიზი გადაეცის თამაშის დასრულების შემდეგ. ასევე ამ იდეას დიდი განვითარების შანსი აქვს რათქმაუნდა თბილისი ამოიწურება და თბილისის დასრულების შემდეგ შეიქმნას სხვა ქალაქზე ვთქვათ ან პარალელურად მოთამაშის ადგილმდებარების მიხედვით განისაზღვროს ქალაქი და იმ ქალაქის დავალებები და ლიდერბორდი ქონდეს. შენი აზრით რამდენად კარგი იდეაა და არსებობს თუარა სხვა ქვეყნებში ან თუნდაც საქართველოში რაიმე მსგავსი და თუ არსებობს როგორი წარმატებით ხორციელდება. (ასევე თუ რაიმე იდეა გექნება რაც შეიძლება დაემატოს ამ ყველაფერს სიამოვნებით მოგისმენ. გამეცი სრულყოფილი პასუხი.
+A gamified city-exploration web app (Tbilisi): daily map-based quests at three difficulties, photo proof, streaks, badges and a leaderboard.
 
-This project was built with [Lovable](https://lovable.dev).
+## Stack
 
-## Build with Lovable
+TanStack Start · React · TypeScript · Tailwind CSS · shadcn/ui · MapLibre · Supabase (auth + database)
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/1831920c-899b-4d16-bd8a-4a53a3d92232).
+## Getting started
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
+```bash
+npm install
+cp .env.example .env   # then fill in your Supabase values
 npm run dev
 ```
+
+Run `supabase/schema.sql` once in the Supabase SQL editor to create the tables.
+
+## Scripts
+
+`npm run dev` · `npm run build` · `npm run lint` · `npm run format`
