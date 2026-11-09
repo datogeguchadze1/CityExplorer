@@ -52,6 +52,18 @@ const dict = {
   "verify.streakUp": { ka: "სტრიკი გაიზარდა", en: "Streak extended" },
   "verify.newBadge": { ka: "ახალი ბეიჯი!", en: "New badge!" },
   "verify.continue": { ka: "გაგრძელება", en: "Continue" },
+  "verify.errorTitle": { ka: "შეცდომა", en: "Something went wrong" },
+  "verify.errorBody": {
+    ka: "ვერ შევამოწმეთ ფოტო. სცადე თავიდან.",
+    en: "We couldn't check your photo. Please try again.",
+  },
+  "verify.rejected": { ka: "ფოტო უარყოფილია", en: "Photo rejected" },
+  "verify.review": { ka: "საჭიროებს გადამოწმებას", en: "Needs review" },
+  "verify.proofPhoto": { ka: "დამადასტურებელი ფოტო", en: "Proof photo" },
+  "verify.selfie": { ka: "სელფი (არასავალდებულო)", en: "Selfie (optional)" },
+  "verify.aiChecking": { ka: "AI ამოწმებს ფოტოს…", en: "AI is checking your photo…" },
+  "verify.retry": { ka: "თავიდან ცდა", en: "Try again" },
+  "verify.submit": { ka: "დადასტურება", en: "Submit for verification" },
   "verify.cameraOnly": {
     ka: "მხოლოდ კამერიდან — გალერეიდან ატვირთვა დაბლოკილია",
     en: "Camera only — gallery uploads are blocked",

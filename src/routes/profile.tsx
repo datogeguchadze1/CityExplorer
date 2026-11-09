@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Flame, Footprints, Star, Target } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/button";
@@ -6,6 +6,7 @@ import { badges } from "@/data/badges";
 import { districts } from "@/data/districts";
 import { useI18n } from "@/i18n";
 import { useProgress } from "@/state/progress";
+import { useAuth } from "@/state/auth";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/profile")({
@@ -26,6 +27,7 @@ export const Route = createFileRoute("/profile")({
 function ProfilePage() {
   const { t, loc, lang, setLang } = useI18n();
   const { points, streak, km, completed, days, districtId, reset } = useProgress();
+  const { user, signOut } = useAuth();
   const district = districts.find((d) => d.id === districtId);
 
   const now = new Date();
@@ -106,6 +108,24 @@ function ProfilePage() {
             );
           })}
         </div>
+      </div>
+
+      <div className="mb-3 flex items-center gap-3 rounded-2xl border p-3 text-sm">
+        {user ? (
+          <>
+            <span className="flex-1 truncate">{user.email}</span>
+            <Button variant="outline" size="sm" onClick={() => void signOut()}>
+              Sign out
+            </Button>
+          </>
+        ) : (
+          <>
+            <span className="flex-1">Sign in to save your progress online</span>
+            <Button asChild size="sm">
+              <Link to="/login">Sign in</Link>
+            </Button>
+          </>
+        )}
       </div>
 
       <div className="flex gap-3">

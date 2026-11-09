@@ -18,8 +18,7 @@ export const Route = createFileRoute("/")({
       { title: "Quest Tbilisi — ყოველდღიური ქალაქური თამაში" },
       {
         name: "description",
-        content:
-          "შენს გარშემო ყოველდღე სამი ახალი დავალება რუკაზე: ქულები, სტრიკი და ლიდერბორდი.",
+        content: "შენს გარშემო ყოველდღე სამი ახალი დავალება რუკაზე: ქულები, სტრიკი და ლიდერბორდი.",
       },
       { property: "og:title", content: "Quest Tbilisi — ყოველდღიური ქალაქური თამაში" },
       {
@@ -37,6 +36,7 @@ function MapPage() {
   const [selected, setSelected] = useState<Quest | null>(null);
   const [center, setCenter] = useState<[number, number]>(TBILISI);
   const [locating, setLocating] = useState(true);
+  const [hasLocation, setHasLocation] = useState(false);
 
   useEffect(() => {
     if (!("geolocation" in navigator)) {
@@ -46,6 +46,7 @@ function MapPage() {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setCenter([pos.coords.longitude, pos.coords.latitude]);
+        setHasLocation(true);
         setLocating(false);
       },
       () => setLocating(false),
@@ -61,14 +62,11 @@ function MapPage() {
       <TopBar />
       <main className="relative flex-1 overflow-hidden">
         <ClientOnly
-          fallback={<div className="grid h-full place-items-center text-sm text-muted-foreground">…</div>}
+          fallback={
+            <div className="grid h-full place-items-center text-sm text-muted-foreground">…</div>
+          }
         >
-          <QuestMap
-            center={center}
-            quests={quests}
-            completed={completed}
-            onSelect={setSelected}
-          />
+          <QuestMap center={center} quests={quests} completed={completed} onSelect={setSelected} />
         </ClientOnly>
 
         <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-center p-3">
@@ -93,7 +91,11 @@ function MapPage() {
       </main>
       <BottomNav />
 
-      <QuestSheet quest={selected} onOpenChange={(o) => !o && setSelected(null)} />
+      <QuestSheet
+        quest={selected}
+        hasLocation={hasLocation}
+        onOpenChange={(o) => !o && setSelected(null)}
+      />
     </div>
   );
 }

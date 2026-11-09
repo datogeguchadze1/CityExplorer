@@ -4,11 +4,14 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import { badges } from "@/data/badges";
 import { allQuests } from "@/data/quests";
+import { supabase } from "@/lib/supabase";
+import { useAuth } from "@/state/auth";
 
 export type ProgressState = {
   districtId: string;
@@ -49,6 +52,12 @@ const ProgressContext = createContext<Ctx | null>(null);
 export function ProgressProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<ProgressState>(initial);
   const [ready, setReady] = useState(false);
+  const { user } = useAuth();
+  const userId = user?.id ?? null;
+  // true once the signed-in user's server data has been loaded (writes are blocked before that)
+  const [syncedFor, setSyncedFor] = useState<string | null>(null);
+  const savedCompletions = useRef<Set<string>>(new Set());
+  const prevUserId = useRef<string | null>(null);
 
   useEffect(() => {
     try {
@@ -64,6 +73,83 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     if (!ready) return;
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   }, [state, ready]);
+
+  // Load (or first-time upload) progress when a user signs in; clear it on sign-out.
+  useEffect(() => {
+    if (!ready) return;
+    if (!userId) {
+      if (prevUserId.current) setState(initial);
+      prevUserId.current = null;
+      savedCompletions.current = new Set();
+      setSyncedFor(null);
+      return;
+    }
+    prevUserId.current = userId;
+    let cancelled = false;
+    (async () => {
+      const [{ data: profile }, { data: rows }] = await Promise.all([
+        supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
+        supabase.from("completions").select("quest_id").eq("user_id", userId),
+      ]);
+      if (cancelled) return;
+      const serverCompleted = (rows ?? []).map((r) => r.quest_id as string);
+      const hasServerData = !!profile && (profile.onboarded || serverCompleted.length > 0);
+      if (hasServerData) {
+        savedCompletions.current = new Set(serverCompleted);
+        setState({
+          districtId: profile.district_id,
+          completed: serverCompleted,
+          points: profile.points,
+          streak: profile.streak,
+          km: Number(profile.km),
+          days: profile.days ?? [],
+          onboarded: profile.onboarded,
+          unlocked: profile.unlocked ?? [],
+        });
+      }
+      // otherwise: new account -> local progress (if any) is uploaded by the effects below
+      setSyncedFor(userId);
+    })().catch(() => {
+      /* offline: keep working from local state */
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [userId, ready]);
+
+  // Push profile changes to Supabase.
+  useEffect(() => {
+    if (!userId || syncedFor !== userId) return;
+    const t = setTimeout(() => {
+      void supabase.from("profiles").upsert({
+        id: userId,
+        district_id: state.districtId,
+        points: state.points,
+        streak: state.streak,
+        km: state.km,
+        days: state.days,
+        unlocked: state.unlocked,
+        onboarded: state.onboarded,
+      });
+    }, 500);
+    return () => clearTimeout(t);
+  }, [state, userId, syncedFor]);
+
+  // Record newly completed quests.
+  useEffect(() => {
+    if (!userId || syncedFor !== userId) return;
+    const fresh = state.completed.filter((id) => !savedCompletions.current.has(id));
+    if (fresh.length === 0) return;
+    fresh.forEach((id) => savedCompletions.current.add(id));
+    void supabase.from("completions").upsert(
+      fresh.map((id) => ({
+        user_id: userId,
+        quest_id: id,
+        points: allQuests.find((q) => q.id === id)?.points ?? 1,
+      })),
+      { onConflict: "user_id,quest_id", ignoreDuplicates: true },
+    );
+  }, [state.completed, userId, syncedFor]);
 
   const setDistrict = useCallback((id: string) => {
     setState((s) => ({ ...s, districtId: id }));
