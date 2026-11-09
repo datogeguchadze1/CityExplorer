@@ -221,6 +221,48 @@ const dict = {
     ka: "დაადასტურე ელფოსტა, რომ ანგარიში გააქტიურდეს.",
     en: "Check your email to confirm your account.",
   },
+
+  "lb.loading": { ka: "რეიტინგი იტვირთება…", en: "Loading the ranking…" },
+  "lb.loadError": { ka: "რეიტინგი ვერ ჩაიტვირთა.", en: "Couldn't load the ranking." },
+  "lb.retry": { ka: "თავიდან ცდა", en: "Try again" },
+  "lb.empty": {
+    ka: "ჯერ არავინაა რეიტინგში. შეასრულე დავალება და პირველი იყავი!",
+    en: "No one is on the ranking yet. Complete a quest and be the first!",
+  },
+  "lb.emptyCity": { ka: "შენს ქალაქში ჯერ მოთამაშე არ არის.", en: "No players in your city yet." },
+  "lb.joinTitle": { ka: "შემოგვიერთდი რეიტინგში", en: "Join the ranking" },
+  "lb.joinHintGuest": {
+    ka: "შედი ანგარიშში და აირჩიე ზედმეტსახელი",
+    en: "Sign in and choose a nickname",
+  },
+  "lb.chooseNick": { ka: "აირჩიე ზედმეტსახელი", en: "Choose a nickname" },
+  "lb.chooseNickHint": {
+    ka: "ეს სახელი გამოჩნდება რეიტინგში",
+    en: "This name appears on the ranking",
+  },
+  "lb.choose": { ka: "არჩევა", en: "Choose" },
+
+  "nick.title": { ka: "შენი ზედმეტსახელი", en: "Your nickname" },
+  "nick.label": { ka: "ზედმეტსახელი", en: "Nickname" },
+  "nick.hint": {
+    ka: "3-დან 20 სიმბოლომდე: ასოები, ციფრები ან ქვედა ტირე. ყველას დაენახვება.",
+    en: "3 to 20 letters, numbers or underscores. Everyone can see it.",
+  },
+  "nick.save": { ka: "შენახვა", en: "Save" },
+  "nick.taken": {
+    ka: "ეს ზედმეტსახელი დაკავებულია. სცადე სხვა.",
+    en: "That nickname is taken. Try another.",
+  },
+  "nick.invalid": {
+    ka: "გამოიყენე 3-დან 20 სიმბოლომდე: ასოები, ციფრები, ინტერვალი ან ქვედა ტირე.",
+    en: "Use 3 to 20 letters, numbers, spaces or underscores.",
+  },
+  "nick.error": {
+    ka: "ზედმეტსახელი ვერ შეინახა. სცადე თავიდან.",
+    en: "Couldn't save your nickname. Please try again.",
+  },
+  "profile.nickname": { ka: "ზედმეტსახელი", en: "Nickname" },
+  "profile.nickNotSet": { ka: "არ არის არჩეული", en: "Not set" },
 } as const;
 
 export type TKey = keyof typeof dict;

@@ -1,11 +1,15 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ChevronRight, Trophy } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { NicknameDialog } from "@/components/NicknameDialog";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { players, prizes, seasonEndsAt, type Player } from "@/data/leaderboard";
+import { prizes, seasonEndsAt } from "@/data/leaderboard";
 import { getCity } from "@/data/cities";
 import { useI18n } from "@/i18n";
+import { useAuth } from "@/state/auth";
+import { useLeaderboard } from "@/state/leaderboard";
+import { useNickname } from "@/state/nickname";
 import { useProgress } from "@/state/progress";
 import { cn } from "@/lib/utils";
 
@@ -15,7 +19,7 @@ export const Route = createFileRoute("/leaderboard")({
       { title: "Ranking: Lantern" },
       {
         name: "description",
-        content: "City and district ranking, the season timer and prizes for the top 3.",
+        content: "City and overall ranking, the season timer and prizes for the top 3.",
       },
       { property: "og:title", content: "Ranking: Lantern" },
       { property: "og:description", content: "Who leads your city and every city." },
@@ -27,8 +31,9 @@ export const Route = createFileRoute("/leaderboard")({
 const initials = (name: string) =>
   name
     .split(" ")
+    .filter(Boolean)
     .slice(0, 2)
-    .map((w) => w[0] ?? "")
+    .map((w) => Array.from(w)[0] ?? "")
     .join("")
     .toUpperCase();
 
@@ -40,23 +45,28 @@ const medal = [
 
 function useCountdown() {
   const diff = Math.max(0, seasonEndsAt.getTime() - Date.now());
-  return { d: Math.floor(diff / 86400000), h: Math.floor((diff % 86400000) / 3600000) };
+  return { d: Math.floor(diff / 86400000) };
 }
 
 function RankingPage() {
   const { t, loc, lang, pts } = useI18n();
+  const { user } = useAuth();
   const { points, cityId } = useProgress();
+  const { nickname } = useNickname();
+  const board = useLeaderboard();
   const { d } = useCountdown();
-  const [scope, setScope] = useState<"city" | "district">("city");
+  const [scope, setScope] = useState<"all" | "city">("all");
   const [prizesOpen, setPrizesOpen] = useState(false);
+  const [nickOpen, setNickOpen] = useState(false);
 
   const list = useMemo(() => {
-    const pool = scope === "city" ? players : players.filter((p) => p.cityId === cityId);
-    return [...pool].sort((a, b) => b.points - a.points);
-  }, [scope, cityId]);
+    const all = board.data ?? [];
+    return scope === "all" ? all : all.filter((p) => p.city_id === cityId);
+  }, [board.data, scope, cityId]);
 
-  // Where "you" would sit among the players shown.
-  const yourRank = points > 0 ? list.filter((p) => p.points > points).length + 1 : null;
+  const myIndex = nickname
+    ? list.findIndex((p) => p.nickname.toLowerCase() === nickname.toLowerCase())
+    : -1;
   const yourCity = getCity(cityId);
 
   return (
@@ -68,8 +78,8 @@ function RankingPage() {
       >
         {(
           [
-            ["city", t("lb.city")],
-            ["district", t("lb.district")],
+            ["all", t("lb.city")],
+            ["city", t("lb.district")],
           ] as const
         ).map(([key, label]) => (
           <button
@@ -107,62 +117,124 @@ function RankingPage() {
         {t("lb.allTime")}
       </h2>
 
-      <ol className="space-y-1.5">
-        {list.map((p: Player, i) => {
-          const city = getCity(p.cityId);
-          return (
-            <li
-              key={p.id}
-              className={cn(
-                "flex h-14 items-center gap-3 rounded-2xl px-3",
-                i < 3 ? "bg-card" : "bg-sidebar",
-              )}
-            >
-              {i < 3 ? (
-                <span
-                  className={cn(
-                    "grid size-7 shrink-0 place-items-center rounded-full font-display text-sm font-bold",
-                    medal[i],
-                  )}
-                >
-                  {i + 1}
+      {board.isLoading ? (
+        <div role="status" aria-label={t("lb.loading")} className="space-y-1.5">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-14 animate-pulse rounded-2xl bg-sidebar" />
+          ))}
+        </div>
+      ) : board.isError ? (
+        <div className="rounded-2xl border border-border bg-card p-5 text-center">
+          <p className="text-sm text-muted-foreground">{t("lb.loadError")}</p>
+          <button
+            type="button"
+            onClick={() => void board.refetch()}
+            className="mt-3 h-11 rounded-xl border border-border px-5 text-sm font-semibold transition-colors hover:bg-secondary"
+          >
+            {t("lb.retry")}
+          </button>
+        </div>
+      ) : list.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground">
+          {scope === "city" ? t("lb.emptyCity") : t("lb.empty")}
+        </p>
+      ) : (
+        <ol className="space-y-1.5">
+          {list.map((p, i) => {
+            const mine = i === myIndex;
+            return (
+              <li
+                key={p.nickname}
+                aria-current={mine ? "true" : undefined}
+                className={cn(
+                  "flex h-14 items-center gap-3 rounded-2xl px-3",
+                  i < 3 ? "bg-card" : "bg-sidebar",
+                  mine && "border border-primary",
+                )}
+              >
+                {i < 3 ? (
+                  <span
+                    className={cn(
+                      "grid size-7 shrink-0 place-items-center rounded-full font-display text-sm font-bold",
+                      medal[i],
+                    )}
+                  >
+                    {i + 1}
+                  </span>
+                ) : (
+                  <span className="w-7 shrink-0 text-center font-display text-sm font-semibold text-muted-foreground">
+                    {i + 1}
+                  </span>
+                )}
+                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-[13px] font-semibold">
+                  {initials(p.nickname)}
                 </span>
-              ) : (
-                <span className="w-7 shrink-0 text-center font-display text-sm font-semibold text-muted-foreground">
-                  {i + 1}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-semibold">{p.nickname}</span>
+                  <span className="block text-xs text-muted-foreground">
+                    {loc(getCity(p.city_id).name)}
+                  </span>
                 </span>
-              )}
-              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-[13px] font-semibold">
-                {initials(p.name)}
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[15px] font-semibold">{p.name}</span>
-                <span className="block text-xs text-muted-foreground">{loc(city.name)}</span>
-              </span>
-              <span className="text-[15px] font-bold">{pts(p.points)}</span>
-            </li>
-          );
-        })}
-      </ol>
+                <span className="text-[15px] font-bold">{pts(p.points)}</span>
+              </li>
+            );
+          })}
+        </ol>
+      )}
 
       {/* your position, always visible above the tab bar */}
       <div className="pointer-events-none sticky bottom-[88px] z-20 mt-4">
-        <div className="pointer-events-auto flex h-16 items-center gap-3 rounded-2xl border-2 border-primary bg-secondary px-3.5 shadow-[0_10px_24px_rgba(0,0,0,0.4)]">
+        <div className="pointer-events-auto flex min-h-16 items-center gap-3 rounded-2xl border-2 border-primary bg-secondary px-3.5 py-2 shadow-[0_10px_24px_rgba(0,0,0,0.4)]">
           <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary text-[13px] font-bold text-primary-foreground">
             {t("lb.you")}
           </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-semibold">
-              {t("lb.position")}
-              {yourRank ? ` · #${yourRank}` : ""}
-            </span>
-            <span className="block text-xs text-muted-foreground">
-              {yourRank ? loc(yourCity.name) : t("lb.joinHint")}
-            </span>
-          </span>
-          <span className="text-[15px] font-bold">{pts(points)}</span>
+          {!user ? (
+            <>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-semibold">{t("lb.joinTitle")}</span>
+                <span className="block text-xs text-muted-foreground">{t("lb.joinHintGuest")}</span>
+              </span>
+              <Link
+                to="/login"
+                className="inline-flex h-11 shrink-0 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
+              >
+                {t("profile.signIn")}
+              </Link>
+            </>
+          ) : !nickname ? (
+            <>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-semibold">{t("lb.chooseNick")}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {t("lb.chooseNickHint")}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setNickOpen(true)}
+                className="inline-flex h-11 shrink-0 items-center rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground"
+              >
+                {t("lb.choose")}
+              </button>
+            </>
+          ) : (
+            <>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[15px] font-semibold">
+                  {nickname}
+                  {myIndex >= 0 ? ` · #${myIndex + 1}` : ""}
+                </span>
+                <span className="block text-xs text-muted-foreground">
+                  {points > 0 ? loc(yourCity.name) : t("lb.joinHint")}
+                </span>
+              </span>
+              <span className="text-[15px] font-bold">{pts(points)}</span>
+            </>
+          )}
         </div>
       </div>
+
+      <NicknameDialog open={nickOpen} onOpenChange={setNickOpen} />
 
       <Dialog open={prizesOpen} onOpenChange={setPrizesOpen}>
         <DialogContent className="surface-card max-w-sm rounded-3xl p-6">

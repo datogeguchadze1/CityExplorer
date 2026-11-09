@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { Award, Flame, Lock, User } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { NicknameDialog } from "@/components/NicknameDialog";
 import { badgeIcons } from "@/components/QuestSheet";
 import { Button } from "@/components/ui/button";
 import { badges } from "@/data/badges";
@@ -8,6 +10,7 @@ import { cities } from "@/data/cities";
 import { useI18n } from "@/i18n";
 import { useProgress } from "@/state/progress";
 import { useAuth } from "@/state/auth";
+import { useNickname } from "@/state/nickname";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/profile")({
@@ -29,6 +32,8 @@ function ProfilePage() {
   const { t, loc, lang, setLang, pts } = useI18n();
   const { points, streak, km, completed, cityId, setCity, reset } = useProgress();
   const { user, signOut } = useAuth();
+  const { nickname } = useNickname();
+  const [nickOpen, setNickOpen] = useState(false);
 
   const next = badges.find((b) => b.requiredPoints > points);
   const pct = next ? Math.min(100, Math.max(4, (points / next.requiredPoints) * 100)) : 100;
@@ -48,7 +53,7 @@ function ProfilePage() {
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-base font-semibold">
-            {user ? (user.email ?? t("profile.guest")) : t("profile.guest")}
+            {user ? (nickname ?? user.email ?? t("profile.guest")) : t("profile.guest")}
           </p>
           <p className="text-[13px] text-muted-foreground">
             {user ? t("profile.savedOnline") : t("profile.guestNote")}
@@ -145,6 +150,18 @@ function ProfilePage() {
 
       <h2 className="mb-2 mt-5 font-display text-lg font-semibold">{t("profile.settings")}</h2>
       <div className="divide-y divide-border rounded-2xl border border-border bg-card">
+        {user && (
+          <button
+            type="button"
+            onClick={() => setNickOpen(true)}
+            className="flex h-[52px] w-full items-center justify-between px-3.5 text-[15px] font-medium"
+          >
+            {t("profile.nickname")}
+            <span className="text-sm text-muted-foreground">
+              {nickname ?? t("profile.nickNotSet")}
+            </span>
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setLang(lang === "en" ? "ka" : "en")}
@@ -178,6 +195,7 @@ function ProfilePage() {
       >
         {t("profile.reset")}
       </button>
+      <NicknameDialog open={nickOpen} onOpenChange={setNickOpen} />
     </AppShell>
   );
 }
