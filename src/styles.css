@@ -306,7 +306,3 @@
   background: var(--color-accent);
   animation: cq-pulse-ring 2s ease-out infinite;
 }
-
-.maplibregl-canvas {
-  filter: saturate(1.15) brightness(1.03);
-}

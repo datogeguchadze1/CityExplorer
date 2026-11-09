@@ -1,0 +1,155 @@
+import type { StyleSpecification } from "maplibre-gl";
+
+/**
+ * Dark 3D basemap: OpenFreeMap vector tiles (OpenStreetMap data, building heights)
+ * + free Terrarium elevation tiles for real terrain. No API keys needed.
+ */
+export const darkCityStyle: StyleSpecification = {
+  version: 8,
+  glyphs: "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+  sources: {
+    city: { type: "vector", url: "https://tiles.openfreemap.org/planet" },
+    "dem-shade": {
+      type: "raster-dem",
+      tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],
+      encoding: "terrarium",
+      tileSize: 256,
+      maxzoom: 14,
+    },
+    dem: {
+      type: "raster-dem",
+      tiles: ["https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"],
+      encoding: "terrarium",
+      tileSize: 256,
+      maxzoom: 14,
+      attribution: "© OpenStreetMap contributors · OpenFreeMap · Mapzen/AWS terrain",
+    },
+  },
+  sky: {
+    "sky-color": "#0b1220",
+    "horizon-color": "#2a3550",
+    "fog-color": "#141c2e",
+    "sky-horizon-blend": 0.6,
+    "horizon-fog-blend": 0.8,
+    "fog-ground-blend": 0.35,
+  },
+  layers: [
+    { id: "bg", type: "background", paint: { "background-color": "#0f1624" } },
+    {
+      id: "landcover",
+      type: "fill",
+      source: "city",
+      "source-layer": "landcover",
+      filter: ["in", "class", "wood", "grass", "scrub", "farmland"],
+      paint: { "fill-color": "#122220", "fill-opacity": 0.9 },
+    },
+    {
+      id: "parks",
+      type: "fill",
+      source: "city",
+      "source-layer": "park",
+      paint: { "fill-color": "#13261f", "fill-opacity": 0.9 },
+    },
+    {
+      id: "landuse",
+      type: "fill",
+      source: "city",
+      "source-layer": "landuse",
+      filter: ["in", "class", "residential", "commercial", "industrial", "retail", "cemetery"],
+      paint: { "fill-color": "#141c2c", "fill-opacity": 0.8 },
+    },
+    {
+      id: "hillshade",
+      type: "hillshade",
+      source: "dem-shade",
+      paint: {
+        "hillshade-shadow-color": "#05080f",
+        "hillshade-highlight-color": "#3a4a6a",
+        "hillshade-accent-color": "#0a0f1a",
+        "hillshade-exaggeration": 0.45,
+      },
+    },
+    {
+      id: "water",
+      type: "fill",
+      source: "city",
+      "source-layer": "water",
+      paint: { "fill-color": "#0a1b30" },
+    },
+    {
+      id: "waterway",
+      type: "line",
+      source: "city",
+      "source-layer": "waterway",
+      paint: { "line-color": "#0a1b30", "line-width": 2 },
+    },
+    {
+      id: "roads-minor",
+      type: "line",
+      source: "city",
+      "source-layer": "transportation",
+      minzoom: 13,
+      filter: ["in", "class", "minor", "service", "tertiary"],
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: {
+        "line-color": "#3b4661",
+        "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 13, 0.5, 18, 6],
+      },
+    },
+    {
+      id: "roads-major",
+      type: "line",
+      source: "city",
+      "source-layer": "transportation",
+      filter: ["in", "class", "motorway", "trunk", "primary", "secondary"],
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: {
+        "line-color": "#5d6a8c",
+        "line-width": ["interpolate", ["exponential", 1.5], ["zoom"], 8, 0.5, 18, 12],
+      },
+    },
+    {
+      id: "buildings-3d",
+      type: "fill-extrusion",
+      source: "city",
+      "source-layer": "building",
+      minzoom: 12,
+      paint: {
+        "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
+        "fill-extrusion-height": ["coalesce", ["get", "render_height"], 8],
+        "fill-extrusion-color": [
+          "interpolate",
+          ["linear"],
+          ["coalesce", ["get", "render_height"], 8],
+          0,
+          "#34405c",
+          30,
+          "#4a5779",
+          80,
+          "#6d7a9c",
+        ],
+        "fill-extrusion-opacity": 0.95,
+        "fill-extrusion-vertical-gradient": true,
+      },
+    },
+    {
+      id: "place-labels",
+      type: "symbol",
+      source: "city",
+      "source-layer": "place",
+      filter: ["in", "class", "suburb", "neighbourhood", "city", "town"],
+      layout: {
+        "text-field": ["coalesce", ["get", "name:latin"], ["get", "name"]],
+        "text-font": ["Noto Sans Regular"],
+        "text-size": ["interpolate", ["linear"], ["zoom"], 10, 11, 16, 14],
+        "text-transform": "uppercase",
+        "text-letter-spacing": 0.12,
+      },
+      paint: {
+        "text-color": "#8f9bb8",
+        "text-halo-color": "#0f1624",
+        "text-halo-width": 1.5,
+      },
+    },
+  ],
+};
