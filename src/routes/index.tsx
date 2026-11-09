@@ -34,6 +34,8 @@ function MapPage() {
   const { t } = useI18n();
   const { completed } = useProgress();
   const [selected, setSelected] = useState<Quest | null>(null);
+  // The quest we are routing to; stays set after the sheet closes so the route stays visible.
+  const [activeId, setActiveId] = useState<string | null>(null);
   const [center, setCenter] = useState<[number, number]>(TBILISI);
   const [locating, setLocating] = useState(true);
   const [hasLocation, setHasLocation] = useState(false);
@@ -66,7 +68,16 @@ function MapPage() {
             <div className="grid h-full place-items-center text-sm text-muted-foreground">…</div>
           }
         >
-          <QuestMap center={center} quests={quests} completed={completed} onSelect={setSelected} />
+          <QuestMap
+            center={center}
+            quests={quests}
+            completed={completed}
+            selectedId={activeId}
+            onSelect={(q) => {
+              setSelected(q);
+              setActiveId(q.id);
+            }}
+          />
         </ClientOnly>
 
         <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-center p-3">
