@@ -109,6 +109,33 @@ export const darkCityStyle: StyleSpecification = {
       },
     },
     {
+      id: "buildings-glow",
+      type: "line",
+      source: "city",
+      "source-layer": "building",
+      minzoom: 13,
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: {
+        "line-color": "#2fd0ff",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 13, 2.5, 16, 6, 18, 10],
+        "line-blur": ["interpolate", ["linear"], ["zoom"], 13, 1.5, 16, 5, 18, 8],
+        "line-opacity": 0.6,
+      },
+    },
+    {
+      id: "buildings-neon",
+      type: "line",
+      source: "city",
+      "source-layer": "building",
+      minzoom: 13,
+      layout: { "line-join": "round", "line-cap": "round" },
+      paint: {
+        "line-color": "#8cf1ff",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 13, 0.5, 16, 1, 18, 1.8],
+        "line-opacity": 0.9,
+      },
+    },
+    {
       id: "buildings-3d",
       type: "fill-extrusion",
       source: "city",
