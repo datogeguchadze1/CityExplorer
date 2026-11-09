@@ -10,11 +10,12 @@ import {
 } from "react";
 import { badges } from "@/data/badges";
 import { allQuests } from "@/data/quests";
+import { cities, DEFAULT_CITY_ID } from "@/data/cities";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "@/state/auth";
 
 export type ProgressState = {
-  districtId: string;
+  cityId: string; // stored in the profiles.district_id column
   completed: string[];
   points: number;
   streak: number;
@@ -27,7 +28,7 @@ export type ProgressState = {
 const STORAGE_KEY = "cq.progress.v1";
 
 const initial: ProgressState = {
-  districtId: "vake",
+  cityId: DEFAULT_CITY_ID,
   completed: [],
   points: 0,
   streak: 3,
@@ -39,7 +40,7 @@ const initial: ProgressState = {
 
 type Ctx = ProgressState & {
   ready: boolean;
-  setDistrict: (id: string) => void;
+  setCity: (id: string) => void;
   completeQuest: (questId: string) => { points: number; newBadge?: string | undefined };
   unlock: (id: string) => void;
   finishOnboarding: () => void;
@@ -62,7 +63,12 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) setState({ ...initial, ...(JSON.parse(raw) as ProgressState) });
+      if (raw) {
+        const saved = JSON.parse(raw) as Partial<ProgressState> & { districtId?: string };
+        delete saved.districtId; // older saves stored a district; the app now asks for a city
+        const cityId = cities.some((c) => c.id === saved.cityId) ? saved.cityId! : DEFAULT_CITY_ID;
+        setState({ ...initial, ...saved, cityId });
+      }
     } catch {
       /* ignore */
     }
@@ -97,7 +103,9 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       if (hasServerData) {
         savedCompletions.current = new Set(serverCompleted);
         setState({
-          districtId: profile.district_id,
+          cityId: cities.some((c) => c.id === profile.district_id)
+            ? profile.district_id
+            : DEFAULT_CITY_ID,
           completed: serverCompleted,
           points: profile.points,
           streak: profile.streak,
@@ -123,7 +131,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     const t = setTimeout(() => {
       void supabase.from("profiles").upsert({
         id: userId,
-        district_id: state.districtId,
+        district_id: state.cityId,
         points: state.points,
         streak: state.streak,
         km: state.km,
@@ -151,8 +159,8 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     );
   }, [state.completed, userId, syncedFor]);
 
-  const setDistrict = useCallback((id: string) => {
-    setState((s) => ({ ...s, districtId: id }));
+  const setCity = useCallback((id: string) => {
+    setState((s) => ({ ...s, cityId: id }));
   }, []);
 
   const unlock = useCallback((id: string) => {
@@ -192,14 +200,14 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     () => ({
       ...state,
       ready,
-      setDistrict,
+      setCity,
       completeQuest,
       unlock,
       finishOnboarding,
       reset,
       badgeUnlocked: (requiredPoints: number) => state.points >= requiredPoints,
     }),
-    [state, ready, setDistrict, completeQuest, unlock, finishOnboarding, reset],
+    [state, ready, setCity, completeQuest, unlock, finishOnboarding, reset],
   );
 
   return <ProgressContext.Provider value={value}>{children}</ProgressContext.Provider>;

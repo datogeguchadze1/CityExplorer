@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Globe } from "lucide-react";
-import { districts } from "@/data/districts";
+import { cities } from "@/data/cities";
 import { useI18n } from "@/i18n";
 import { useProgress } from "@/state/progress";
 import { cn } from "@/lib/utils";
@@ -22,7 +22,7 @@ export const Route = createFileRoute("/welcome")({
 
 function WelcomePage() {
   const { t, loc, lang, setLang } = useI18n();
-  const { setDistrict, districtId, finishOnboarding } = useProgress();
+  const { setCity, cityId, finishOnboarding } = useProgress();
   const navigate = useNavigate();
 
   const steps = [
@@ -81,14 +81,14 @@ function WelcomePage() {
 
         <h2 className="mt-5 text-[15px] font-semibold">{t("welcome.pick")}</h2>
         <div className="mt-2.5 flex flex-wrap gap-2">
-          {districts.map((d) => {
-            const on = districtId === d.id;
+          {cities.map((d) => {
+            const on = cityId === d.id;
             return (
               <button
                 key={d.id}
                 type="button"
                 aria-pressed={on}
-                onClick={() => setDistrict(d.id)}
+                onClick={() => setCity(d.id)}
                 className={cn(
                   "h-11 rounded-full border px-[18px] text-sm transition-colors",
                   on

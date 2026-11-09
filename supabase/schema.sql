@@ -3,7 +3,7 @@
 create table if not exists public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   display_name text,
-  district_id text not null default 'vake',
+  district_id text not null default 'tbilisi', -- holds the player's city id
   points int not null default 0,
   streak int not null default 0,
   km numeric not null default 0,

@@ -4,7 +4,7 @@ import { AppShell } from "@/components/AppShell";
 import { badgeIcons } from "@/components/QuestSheet";
 import { Button } from "@/components/ui/button";
 import { badges } from "@/data/badges";
-import { districts } from "@/data/districts";
+import { cities } from "@/data/cities";
 import { useI18n } from "@/i18n";
 import { useProgress } from "@/state/progress";
 import { useAuth } from "@/state/auth";
@@ -27,7 +27,7 @@ export const Route = createFileRoute("/profile")({
 
 function ProfilePage() {
   const { t, loc, lang, setLang, pts } = useI18n();
-  const { points, streak, km, completed, districtId, setDistrict, reset } = useProgress();
+  const { points, streak, km, completed, cityId, setCity, reset } = useProgress();
   const { user, signOut } = useAuth();
 
   const next = badges.find((b) => b.requiredPoints > points);
@@ -158,11 +158,11 @@ function ProfilePage() {
         <label className="flex h-[52px] items-center justify-between px-3.5 text-[15px] font-medium">
           {t("profile.myDistrict")}
           <select
-            value={districtId}
-            onChange={(e) => setDistrict(e.target.value)}
+            value={cityId}
+            onChange={(e) => setCity(e.target.value)}
             className="h-9 rounded-lg border border-border bg-sidebar px-2 text-sm text-foreground"
           >
-            {districts.map((d) => (
+            {cities.map((d) => (
               <option key={d.id} value={d.id}>
                 {loc(d.name)}
               </option>

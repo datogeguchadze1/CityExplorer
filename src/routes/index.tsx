@@ -8,11 +8,10 @@ import { nearbyQuests, type Difficulty, type Quest } from "@/data/quests";
 import { useI18n } from "@/i18n";
 import { useAuth } from "@/state/auth";
 import { useProgress } from "@/state/progress";
+import { getCity } from "@/data/cities";
 import { cn } from "@/lib/utils";
 
 const QuestMap = lazy(() => import("@/components/QuestMap"));
-
-const TBILISI: [number, number] = [44.793, 41.71];
 
 const diffBadge: Record<Difficulty, string> = {
   easy: "bg-easy text-easy-foreground",
@@ -48,11 +47,13 @@ function TodayPage() {
   const { t, loc } = useI18n();
   const navigate = useNavigate();
   const { user, loading } = useAuth();
-  const { completed, onboarded, ready } = useProgress();
+  const { completed, onboarded, ready, cityId } = useProgress();
   const [selected, setSelected] = useState<Quest | null>(null);
   // The quest we are routing to; stays set after the sheet closes so the route stays visible.
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [center, setCenter] = useState<[number, number]>(TBILISI);
+  // Quests follow the phone's GPS; without it we use the middle of the chosen city.
+  const [gps, setGps] = useState<[number, number] | null>(null);
+  const center = gps ?? getCity(cityId).center;
   const [locating, setLocating] = useState(true);
   const [hasLocation, setHasLocation] = useState(false);
   const [open, setOpen] = useState(true);
@@ -87,7 +88,7 @@ function TodayPage() {
     }
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        setCenter([pos.coords.longitude, pos.coords.latitude]);
+        setGps([pos.coords.longitude, pos.coords.latitude]);
         setHasLocation(true);
         setLocating(false);
       },

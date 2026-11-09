@@ -4,7 +4,7 @@ import { ChevronRight, Trophy } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { players, prizes, seasonEndsAt, type Player } from "@/data/leaderboard";
-import { districts } from "@/data/districts";
+import { getCity } from "@/data/cities";
 import { useI18n } from "@/i18n";
 import { useProgress } from "@/state/progress";
 import { cn } from "@/lib/utils";
@@ -45,19 +45,19 @@ function useCountdown() {
 
 function RankingPage() {
   const { t, loc, lang, pts } = useI18n();
-  const { points, districtId } = useProgress();
+  const { points, cityId } = useProgress();
   const { d } = useCountdown();
   const [scope, setScope] = useState<"city" | "district">("city");
   const [prizesOpen, setPrizesOpen] = useState(false);
 
   const list = useMemo(() => {
-    const pool = scope === "city" ? players : players.filter((p) => p.districtId === districtId);
+    const pool = scope === "city" ? players : players.filter((p) => p.cityId === cityId);
     return [...pool].sort((a, b) => b.points - a.points);
-  }, [scope, districtId]);
+  }, [scope, cityId]);
 
   // Where "you" would sit among the players shown.
   const yourRank = points > 0 ? list.filter((p) => p.points > points).length + 1 : null;
-  const yourDistrict = districts.find((x) => x.id === districtId);
+  const yourCity = getCity(cityId);
 
   return (
     <AppShell title={t("lb.title")} className="pb-36">
@@ -109,7 +109,7 @@ function RankingPage() {
 
       <ol className="space-y-1.5">
         {list.map((p: Player, i) => {
-          const dist = districts.find((x) => x.id === p.districtId);
+          const city = getCity(p.cityId);
           return (
             <li
               key={p.id}
@@ -137,9 +137,7 @@ function RankingPage() {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-semibold">{p.name}</span>
-                <span className="block text-xs text-muted-foreground">
-                  {dist ? loc(dist.name) : ""}
-                </span>
+                <span className="block text-xs text-muted-foreground">{loc(city.name)}</span>
               </span>
               <span className="text-[15px] font-bold">{pts(p.points)}</span>
             </li>
@@ -159,7 +157,7 @@ function RankingPage() {
               {yourRank ? ` · #${yourRank}` : ""}
             </span>
             <span className="block text-xs text-muted-foreground">
-              {yourRank ? (yourDistrict ? loc(yourDistrict.name) : "") : t("lb.joinHint")}
+              {yourRank ? loc(yourCity.name) : t("lb.joinHint")}
             </span>
           </span>
           <span className="text-[15px] font-bold">{pts(points)}</span>

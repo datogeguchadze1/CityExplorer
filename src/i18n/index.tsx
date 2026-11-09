@@ -76,8 +76,8 @@ const dict = {
   },
 
   "lb.title": { ka: "ლიდერბორდი", en: "Ranking" },
-  "lb.district": { ka: "ჩემი რაიონი", en: "My district" },
-  "lb.city": { ka: "თბილისი", en: "Tbilisi" },
+  "lb.district": { ka: "ჩემი ქალაქი", en: "My city" },
+  "lb.city": { ka: "ყველა ქალაქი", en: "All cities" },
   "lb.week": { ka: "კვირის", en: "This week" },
   "lb.you": { ka: "შენ", en: "You" },
   "lb.seasonEnds": { ka: "სეზონი სრულდება", en: "Season ends in" },
@@ -139,7 +139,7 @@ const dict = {
     ka: "აიწიე ლიდერბორდზე. სეზონის ბოლოს ტოპ 3 პრიზს იღებს.",
     en: "Climb the ranking. The top 3 win prizes at the end of each season.",
   },
-  "welcome.pick": { ka: "სად ცხოვრობ?", en: "Where do you live?" },
+  "welcome.pick": { ka: "რომელ ქალაქში თამაშობ?", en: "Which city do you play in?" },
 
   "today.newIn": { ka: "ახალი დავალებები", en: "New quests in" },
   "today.progress": { ka: "{done}/{total} შესრულებულია", en: "{done} of {total} done" },
@@ -193,7 +193,7 @@ const dict = {
   "profile.next": { ka: "შემდეგი", en: "Next" },
   "profile.allBadges": { ka: "ყველა ბეიჯი გახსნილია!", en: "All badges unlocked!" },
   "profile.settings": { ka: "პარამეტრები", en: "Settings" },
-  "profile.myDistrict": { ka: "ჩემი რაიონი", en: "My district" },
+  "profile.myDistrict": { ka: "ქალაქი", en: "City" },
   "profile.savedOnline": {
     ka: "პროგრესი ინახება შენს ანგარიშზე",
     en: "Progress is saved to your account",
