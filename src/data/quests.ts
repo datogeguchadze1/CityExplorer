@@ -294,7 +294,10 @@ const templates: QuestTemplate[] = [
       ka: "იპოვე ძველი სადარბაზოს მოჩუქურთმებული ან მოხატული კარი და გადაიღე ახლო კადრით.",
       en: "Find an old carved or painted entrance door nearby and shoot it up close.",
     },
-    hint: { ka: "ეძებე ეზოებში, მთავარი ქუჩიდან ჩაუხვიე", en: "Turn off the main street into a courtyard" },
+    hint: {
+      ka: "ეძებე ეზოებში, მთავარი ქუჩიდან ჩაუხვიე",
+      en: "Turn off the main street into a courtyard",
+    },
     category: "architecture",
   },
   {
@@ -442,8 +445,7 @@ export function nearbyQuests(center: [number, number], seedKey = dayKey()): Ques
 
     const bearing = ((hash(geoSeed + tpl.key) % 360) * Math.PI) / 180;
     const latOffset = (cfg.km / 111) * Math.cos(bearing);
-    const lngOffset =
-      (cfg.km / (111 * Math.cos((center[1] * Math.PI) / 180))) * Math.sin(bearing);
+    const lngOffset = (cfg.km / (111 * Math.cos((center[1] * Math.PI) / 180))) * Math.sin(bearing);
 
     return {
       id: `near-${seedKey}-${cfg.difficulty}-${tpl.key}`,

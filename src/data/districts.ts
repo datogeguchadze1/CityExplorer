@@ -14,5 +14,4 @@ export const districts: District[] = [
   { id: "chugureti", name: { ka: "ჩუღურეთი", en: "Chugureti" }, center: [44.8043, 41.7048] },
 ];
 
-export const getDistrict = (id: string) =>
-  districts.find((d) => d.id === id) ?? districts[0]!;
+export const getDistrict = (id: string) => districts.find((d) => d.id === id) ?? districts[0]!;
