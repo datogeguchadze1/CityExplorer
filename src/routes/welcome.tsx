@@ -79,8 +79,10 @@ function WelcomePage() {
           ))}
         </ol>
 
-        <h2 className="mt-5 text-[15px] font-semibold">{t("welcome.pick")}</h2>
-        <div className="mt-2.5 flex flex-wrap gap-2">
+        {cities.length > 1 && (
+          <h2 className="mt-5 text-[15px] font-semibold">{t("welcome.pick")}</h2>
+        )}
+        <div className={cn("mt-2.5 flex flex-wrap gap-2", cities.length < 2 && "hidden")}>
           {cities.map((d) => {
             const on = cityId === d.id;
             return (

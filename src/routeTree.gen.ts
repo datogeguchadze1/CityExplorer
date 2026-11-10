@@ -20,6 +20,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as AdminInvitesRouteImport } from './routes/admin.invites'
 import { Route as AdminPlacesRouteImport } from './routes/admin.places'
+import { Route as AdminSeasonsRouteImport } from './routes/admin.seasons'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthConfirmRouteImport } from './routes/auth.confirm'
 import { Route as AuthResetRouteImport } from './routes/auth.reset'
@@ -79,6 +80,11 @@ const AdminPlacesRoute = AdminPlacesRouteImport.update({
   path: '/admin/places',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminSeasonsRoute = AdminSeasonsRouteImport.update({
+  id: '/admin/seasons',
+  path: '/admin/seasons',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthCallbackRoute = AuthCallbackRouteImport.update({
   id: '/auth/callback',
   path: '/auth/callback',
@@ -107,6 +113,7 @@ export interface FileRoutesByFullPath {
   '/welcome': typeof WelcomeRoute
   '/admin/invites': typeof AdminInvitesRoute
   '/admin/places': typeof AdminPlacesRoute
+  '/admin/seasons': typeof AdminSeasonsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
   '/auth/reset': typeof AuthResetRoute
@@ -123,6 +130,7 @@ export interface FileRoutesByTo {
   '/welcome': typeof WelcomeRoute
   '/admin/invites': typeof AdminInvitesRoute
   '/admin/places': typeof AdminPlacesRoute
+  '/admin/seasons': typeof AdminSeasonsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
   '/auth/reset': typeof AuthResetRoute
@@ -140,6 +148,7 @@ export interface FileRoutesById {
   '/welcome': typeof WelcomeRoute
   '/admin/invites': typeof AdminInvitesRoute
   '/admin/places': typeof AdminPlacesRoute
+  '/admin/seasons': typeof AdminSeasonsRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
   '/auth/reset': typeof AuthResetRoute
@@ -158,6 +167,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/admin/invites'
     | '/admin/places'
+    | '/admin/seasons'
     | '/auth/callback'
     | '/auth/confirm'
     | '/auth/reset'
@@ -174,6 +184,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/admin/invites'
     | '/admin/places'
+    | '/admin/seasons'
     | '/auth/callback'
     | '/auth/confirm'
     | '/auth/reset'
@@ -190,6 +201,7 @@ export interface FileRouteTypes {
     | '/welcome'
     | '/admin/invites'
     | '/admin/places'
+    | '/admin/seasons'
     | '/auth/callback'
     | '/auth/confirm'
     | '/auth/reset'
@@ -207,6 +219,7 @@ export interface RootRouteChildren {
   WelcomeRoute: typeof WelcomeRoute
   AdminInvitesRoute: typeof AdminInvitesRoute
   AdminPlacesRoute: typeof AdminPlacesRoute
+  AdminSeasonsRoute: typeof AdminSeasonsRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthConfirmRoute: typeof AuthConfirmRoute
   AuthResetRoute: typeof AuthResetRoute
@@ -291,6 +304,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPlacesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/seasons': {
+      id: '/admin/seasons'
+      path: '/admin/seasons'
+      fullPath: '/admin/seasons'
+      preLoaderRoute: typeof AdminSeasonsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth/callback': {
       id: '/auth/callback'
       path: '/auth/callback'
@@ -327,6 +347,7 @@ const rootRouteChildren: RootRouteChildren = {
   WelcomeRoute: WelcomeRoute,
   AdminInvitesRoute: AdminInvitesRoute,
   AdminPlacesRoute: AdminPlacesRoute,
+  AdminSeasonsRoute: AdminSeasonsRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthConfirmRoute: AuthConfirmRoute,
   AuthResetRoute: AuthResetRoute,

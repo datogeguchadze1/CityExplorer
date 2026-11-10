@@ -129,6 +129,22 @@ export async function apiFetch<T = void>(path: string, init: Init = {}): Promise
 
 export type AuthResponse = { token: string; user: { id: string; email: string } };
 
+export type SeasonDto = {
+  id: string;
+  name: string;
+  startsOn: string;
+  endsOn: string;
+  prize: string | null;
+  daysLeft: number;
+};
+
+export type LeaderboardInfo = {
+  today: string;
+  weekFrom: string;
+  weekTo: string;
+  season: SeasonDto | null;
+};
+
 export type AuthOptions = { inviteRequired: boolean };
 
 export type InviteDto = {

@@ -59,6 +59,15 @@ const dict = {
   "lb.title": { ka: "ლიდერბორდი", en: "Ranking" },
   "lb.district": { ka: "ჩემი ქალაქი", en: "My city" },
   "lb.city": { ka: "ყველა ქალაქი", en: "All cities" },
+  "lb.week": { ka: "ამ კვირის", en: "This week" },
+  "lb.season": { ka: "სეზონი", en: "Season" },
+  "lb.allTimeTab": { ka: "მთელი დროის", en: "All time" },
+  "lb.weekHeading": { ka: "ქულები ამ კვირაში", en: "Points this week" },
+  "lb.daysLeft": { ka: "დარჩა {n} დღე", en: "{n} days left" },
+  "lb.emptyPeriod": {
+    ka: "ამ პერიოდში ჯერ არავის აქვს ქულა. იყავი პირველი!",
+    en: "Nobody has points in this period yet. Be the first!",
+  },
   "lb.you": { ka: "შენ", en: "You" },
 
   "profile.title": { ka: "პროფილი", en: "Profile" },

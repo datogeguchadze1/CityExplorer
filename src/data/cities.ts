@@ -8,8 +8,8 @@ export type City = {
 
 export const cities: City[] = [
   { id: "tbilisi", name: { ka: "თბილისი", en: "Tbilisi" }, center: [44.793, 41.71] },
-  { id: "rustavi", name: { ka: "რუსთავი", en: "Rustavi" }, center: [45.0, 41.55] },
-  { id: "batumi", name: { ka: "ბათუმი", en: "Batumi" }, center: [41.6367, 41.6168] },
+  // Only Tbilisi for now (same on the server, see Cities in backend/Lantern.Api/Domain/Rules.cs).
+  // Rustavi: center [45.0, 41.55]. Batumi: center [41.6367, 41.6168]. Add them back in both places together.
 ];
 
 export const DEFAULT_CITY_ID = "tbilisi";

@@ -291,7 +291,12 @@ function ProfilePage() {
             {lang === "en" ? "English" : "ქართული"}
           </span>
         </button>
-        <label className="flex h-[52px] items-center justify-between px-3.5 text-[15px] font-medium">
+        <label
+          className={cn(
+            "flex h-[52px] items-center justify-between px-3.5 text-[15px] font-medium",
+            cities.length < 2 && "hidden",
+          )}
+        >
           {t("profile.myDistrict")}
           <select
             value={cityId}
@@ -311,6 +316,15 @@ function ProfilePage() {
             className="flex h-[52px] w-full items-center justify-between px-3.5 text-[15px] font-medium"
           >
             Manage places
+            <span className="text-sm text-muted-foreground">Admin</span>
+          </Link>
+        )}
+        {isAdmin && (
+          <Link
+            to="/admin/seasons"
+            className="flex h-[52px] w-full items-center justify-between px-3.5 text-[15px] font-medium"
+          >
+            Seasons
             <span className="text-sm text-muted-foreground">Admin</span>
           </Link>
         )}
