@@ -109,6 +109,19 @@ public class LanternFactory : WebApplicationFactory<Program>
     public Task WithDbAsync(Func<LanternDbContext, Task> action) =>
         WithDbAsync<int>(async db => { await action(db); return 0; });
 
+    /// <summary>Gives a player points the way the server would (directly in the database), for ranking tests.</summary>
+    public async Task GivePointsAsync(TestPlayer player, int points, string? city = null)
+    {
+        var id = (await player.Client.GetMeAsync()).Id;
+        await WithDbAsync(async db =>
+        {
+            var profile = await db.Profiles.SingleAsync(p => p.UserId == id);
+            profile.Points = points;
+            if (city is not null) profile.CityId = city;
+            await db.SaveChangesAsync();
+        });
+    }
+
     public static string NewEmail() => $"user-{Guid.NewGuid():N}@lantern.test";
 }
 
@@ -134,9 +147,7 @@ public sealed record MeBody(
     int Points,
     int Streak,
     decimal Km,
-    List<int> Days,
     bool Onboarded,
-    List<string> Unlocked,
     List<string> Completed,
     bool IsAdmin);
 
@@ -144,19 +155,9 @@ public sealed record LeaderboardRow(string Nickname, string CityId, int Points, 
 
 public static class ClientExtensions
 {
-    public static Task<HttpResponseMessage> SetProgressAsync(
-        this HttpClient client, int points, string city = "tbilisi", int streak = 1, decimal km = 1m,
-        int[]? days = null, string[]? unlocked = null, bool onboarded = true) =>
-        client.PutAsJsonAsync("/api/me/progress", new
-        {
-            cityId = city,
-            points,
-            streak,
-            km,
-            days = days ?? [],
-            unlocked = unlocked ?? [],
-            onboarded,
-        });
+    /// <summary>What the app may save about itself: its city and whether the welcome screen is done.</summary>
+    public static Task<HttpResponseMessage> SetSettingsAsync(this HttpClient client, string city = "tbilisi", bool onboarded = true) =>
+        client.PutAsJsonAsync("/api/me/settings", new { cityId = city, onboarded });
 
     public static Task<HttpResponseMessage> SetNicknameAsync(this HttpClient client, string nickname) =>
         client.PutAsJsonAsync("/api/me/nickname", new { nickname });

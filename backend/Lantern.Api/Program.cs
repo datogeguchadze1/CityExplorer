@@ -4,14 +4,18 @@ using Lantern.Api.Data;
 using Lantern.Api.Data.Entities;
 using Lantern.Api.Endpoints;
 using Lantern.Api.Services;
+using Lantern.Api.Services.Photos;
 using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -47,6 +51,37 @@ builder.Services.AddScoped<RoleService>();
 // ---- game services ----
 builder.Services.TryAddSingleton(TimeProvider.System); // tests replace this to control "today"
 builder.Services.AddScoped<QuestService>();
+
+// ---- proof photos: storage, the check, and the service that ties them together ----
+builder.Services.AddOptions<VerificationOptions>().Bind(builder.Configuration.GetSection("Verification"));
+builder.Services.AddSingleton<IPhotoStore, LocalDiskPhotoStore>();
+builder.Services.AddSingleton<IPhotoVerifier>(sp =>
+{
+    var key = sp.GetRequiredService<IConfiguration>()["Anthropic:ApiKey"];
+    var options = sp.GetRequiredService<IOptions<VerificationOptions>>().Value;
+    if (!string.IsNullOrWhiteSpace(key))
+        return new AnthropicPhotoVerifier(key, options, sp.GetRequiredService<ILogger<AnthropicPhotoVerifier>>());
+    // No AI key: accept on GPS alone only if that was switched on (development); otherwise refuse, never wave photos through.
+    return options.AllowGpsOnly ? new GpsOnlyPhotoVerifier() : new UnconfiguredPhotoVerifier();
+});
+builder.Services.AddScoped<SubmissionService>();
+
+// ---- a player can only send so many photos per hour ----
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(SubmissionEndpoints.RateLimitPolicy, http =>
+    {
+        var limit = http.RequestServices.GetRequiredService<IConfiguration>().GetValue("RateLimit:SubmitPerHour", 20);
+        var key = http.User.GetUserId()?.ToString() ?? http.Connection.RemoteIpAddress?.ToString() ?? "anonymous";
+        return RateLimitPartition.GetFixedWindowLimiter(key, _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = limit,
+            Window = TimeSpan.FromHours(1),
+            QueueLimit = 0,
+        });
+    });
+});
 builder.Services.AddHttpClient<OsmImporter>(client =>
 {
     client.Timeout = TimeSpan.FromSeconds(120);
@@ -154,10 +189,12 @@ if (app.Environment.IsDevelopment()) app.MapOpenApi();
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapAuthEndpoints();
 app.MapMeEndpoints();
 app.MapQuestEndpoints();
+app.MapSubmissionEndpoints();
 app.MapAdminEndpoints();
 app.MapLeaderboardEndpoints();
 

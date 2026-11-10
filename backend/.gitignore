@@ -480,3 +480,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Proof photos stored by the API in development (private user data)
+**/App_Data/

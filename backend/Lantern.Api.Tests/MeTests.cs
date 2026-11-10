@@ -67,103 +67,52 @@ public class MeTests(LanternFactory factory) : IClassFixture<LanternFactory>
         Assert.Equal(name.ToUpperInvariant(), (await first.Client.GetMeAsync()).Nickname);
     }
 
-    // ---------- progress ----------
+    // ---------- settings ----------
 
     [Fact]
-    public async Task Progress_round_trips_and_is_normalised()
+    public async Task Settings_round_trip()
     {
         var player = await factory.RegisterAsync();
 
-        var save = await player.Client.SetProgressAsync(
-            points: 7, city: "batumi", streak: 4, km: 4.25m, days: [10, 9, 10], unlocked: ["food-5", "food-5"]);
+        var save = await player.Client.SetSettingsAsync(city: "batumi", onboarded: true);
         Assert.Equal(HttpStatusCode.NoContent, save.StatusCode);
 
         var me = await player.Client.GetMeAsync();
         Assert.Equal("batumi", me.CityId);
-        Assert.Equal(7, me.Points);
-        Assert.Equal(4, me.Streak);
-        Assert.Equal(4.3m, me.Km); // halves round up, like the browser does
-        Assert.Equal([9, 10], me.Days); // distinct and sorted
-        Assert.Equal(["food-5"], me.Unlocked);
         Assert.True(me.Onboarded);
+        Assert.Equal(0, me.Points);
+        Assert.Equal(0, me.Streak);
+        Assert.Equal(0m, me.Km);
+        Assert.Empty(me.Completed);
     }
 
-    [Theory]
-    [InlineData("paris", 1, 1, 1.0, 1, 0)]      // unknown city
-    [InlineData("tbilisi", -1, 1, 1.0, 1, 0)]   // negative points
-    [InlineData("tbilisi", 1, -1, 1.0, 1, 0)]   // negative streak
-    [InlineData("tbilisi", 1, 1, -1.0, 1, 0)]   // negative km
-    [InlineData("tbilisi", 1, 1, 1.0, 0, 0)]    // day 0
-    [InlineData("tbilisi", 1, 1, 1.0, 32, 0)]   // day 32
-    [InlineData("tbilisi", 2_000_000, 1, 1.0, 1, 0)] // absurd points
-    [InlineData("tbilisi", 1, 1, 1.0, 1, 99)]   // unlocked id too long
-    public async Task Progress_rejects_out_of_range_values(string city, int points, int streak, double km, int day, int longUnlockedLength)
+    [Fact]
+    public async Task Settings_reject_an_unknown_city()
     {
         var player = await factory.RegisterAsync();
-        string[]? unlocked = longUnlockedLength > 0 ? [new string('x', longUnlockedLength)] : null;
 
-        var response = await player.Client.SetProgressAsync(points, city, streak, (decimal)km, [day], unlocked);
+        var response = await player.Client.SetSettingsAsync(city: "paris");
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal(0, (await player.Client.GetMeAsync()).Points); // nothing was saved
+        Assert.Equal("tbilisi", (await player.Client.GetMeAsync()).CityId);
     }
 
-    // ---------- completions ----------
-
     [Fact]
-    public async Task Completions_are_idempotent_and_points_are_clamped()
+    public async Task The_app_can_no_longer_write_points_streak_or_completions()
     {
         var player = await factory.RegisterAsync();
-        var items = new object[]
-        {
-            new { questId = "near-2026-11-10-easy-roofs", points = 1 },
-            new { questId = "near-2026-11-10-hard-cat", points = 99 }, // cheating attempt: clamped to 3
-            new { questId = "near-2026-11-10-easy-roofs", points = 1 }, // duplicate inside one request
-        };
 
-        Assert.Equal(HttpStatusCode.NoContent, (await player.Client.PostAsJsonAsync("/api/me/completions", new { items })).StatusCode);
-        Assert.Equal(HttpStatusCode.NoContent, (await player.Client.PostAsJsonAsync("/api/me/completions", new { items })).StatusCode);
+        // Old endpoints are gone, and extra fields on the settings call are ignored.
+        var oldProgress = await player.Client.PutAsJsonAsync("/api/me/progress", new { points = 999 });
+        Assert.True(oldProgress.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed);
+        var oldCompletions = await player.Client.PostAsJsonAsync("/api/me/completions", new { items = new[] { new { questId = "x", points = 3 } } });
+        Assert.True(oldCompletions.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed);
+
+        await player.Client.PutAsJsonAsync("/api/me/settings", new { cityId = "tbilisi", onboarded = true, points = 999, streak = 50, km = 99 });
 
         var me = await player.Client.GetMeAsync();
-        Assert.Equal(["near-2026-11-10-easy-roofs", "near-2026-11-10-hard-cat"], me.Completed.Order().ToList());
-
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<LanternDbContext>();
-        var rows = await db.Completions.Where(c => c.UserId == me.Id).ToListAsync();
-        Assert.Equal(2, rows.Count);
-        Assert.Equal(3, rows.Single(r => r.QuestId.EndsWith("hard-cat")).Points);
-    }
-
-    [Fact]
-    public async Task Completions_are_per_player()
-    {
-        var one = await factory.RegisterAsync();
-        var two = await factory.RegisterAsync();
-        var items = new[] { new { questId = "shared-quest", points = 2 } };
-
-        await one.Client.PostAsJsonAsync("/api/me/completions", new { items });
-
-        Assert.Empty((await two.Client.GetMeAsync()).Completed);
-        Assert.Equal(HttpStatusCode.NoContent, (await two.Client.PostAsJsonAsync("/api/me/completions", new { items })).StatusCode);
-        Assert.Contains("shared-quest", (await two.Client.GetMeAsync()).Completed);
-    }
-
-    [Fact]
-    public async Task Completions_reject_bad_requests()
-    {
-        var player = await factory.RegisterAsync();
-
-        var empty = await player.Client.PostAsJsonAsync("/api/me/completions", new { items = Array.Empty<object>() });
-        Assert.Equal(HttpStatusCode.BadRequest, empty.StatusCode);
-
-        var badId = await player.Client.PostAsJsonAsync("/api/me/completions", new { items = new[] { new { questId = "has space", points = 1 } } });
-        Assert.Equal(HttpStatusCode.BadRequest, badId.StatusCode);
-
-        var tooLong = await player.Client.PostAsJsonAsync("/api/me/completions", new { items = new[] { new { questId = new string('a', 65), points = 1 } } });
-        Assert.Equal(HttpStatusCode.BadRequest, tooLong.StatusCode);
-
-        var tooMany = await player.Client.PostAsJsonAsync("/api/me/completions",
-            new { items = Enumerable.Range(0, 51).Select(i => new { questId = $"q{i}", points = 1 }).ToArray() });
-        Assert.Equal(HttpStatusCode.BadRequest, tooMany.StatusCode);
+        Assert.Equal(0, me.Points);
+        Assert.Equal(0, me.Streak);
+        Assert.Equal(0m, me.Km);
     }
 }

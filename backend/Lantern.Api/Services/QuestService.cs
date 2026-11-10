@@ -79,6 +79,7 @@ public sealed class QuestService(LanternDbContext db, TimeProvider clock)
                 .ToList();
             var close = ranked.Where(x => x.Score <= ranked[0].Score + FitToleranceMeters).Take(5).ToList();
             var choice = close[random.Next(close.Count)].Place;
+            var distance = pool.First(x => x.Place.Id == choice.Id).Distance;
 
             db.DailyQuests.Add(new DailyQuest
             {
@@ -87,6 +88,7 @@ public sealed class QuestService(LanternDbContext db, TimeProvider clock)
                 PlaceId = choice.Id,
                 Difficulty = difficulty,
                 Points = (int)difficulty,
+                DistanceMeters = Math.Round(distance, 0),
                 Status = QuestStatus.Open,
             });
             used.Add(choice.Id);

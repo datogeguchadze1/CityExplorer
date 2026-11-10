@@ -202,7 +202,7 @@ public class QuestTests(LanternFactory factory) : IClassFixture<LanternFactory>
         var batumi = Cities.Get("batumi");
         await AddPlaceAsync(North((batumi.Lat, batumi.Lng), 200), "Batumi spot");
         var player = await factory.RegisterAsync();
-        await player.Client.SetProgressAsync(points: 0, city: "batumi");
+        await player.Client.SetSettingsAsync(city: "batumi");
 
         var response = await player.Client.GetAsync("/api/quests/today"); // no lat/lng
         var today = (await response.Content.ReadFromJsonAsync<TodayQuestsResponse>())!;
@@ -248,40 +248,7 @@ public class QuestTests(LanternFactory factory) : IClassFixture<LanternFactory>
         Assert.Equal(questOne.Place.Id, questTwo.Place.Id);
     }
 
-    // ---------- finishing and races ----------
-
-    [Fact]
-    public async Task Recording_a_completion_marks_the_quest_completed()
-    {
-        factory.Clock.SetUtcNow(Morning);
-        var site = Site(10);
-        await AddPlaceAsync(North(site, 300), "To complete");
-        var player = await factory.RegisterAsync();
-        var quest = (await TodayAsync(player.Client, site)).Quests.Single();
-
-        var done = await player.Client.PostAsJsonAsync(
-            "/api/me/completions", new { items = new[] { new { questId = quest.Id.ToString(), points = 1 } } });
-
-        Assert.Equal(HttpStatusCode.NoContent, done.StatusCode);
-        var after = (await TodayAsync(player.Client, site)).Quests.Single();
-        Assert.Equal("completed", after.Status);
-    }
-
-    [Fact]
-    public async Task Nobody_can_complete_someone_elses_quest()
-    {
-        factory.Clock.SetUtcNow(Morning);
-        var site = Site(11);
-        await AddPlaceAsync(North(site, 300), "Not yours");
-        var owner = await factory.RegisterAsync();
-        var thief = await factory.RegisterAsync();
-        var quest = (await TodayAsync(owner.Client, site)).Quests.Single();
-
-        await thief.Client.PostAsJsonAsync(
-            "/api/me/completions", new { items = new[] { new { questId = quest.Id.ToString(), points = 1 } } });
-
-        Assert.Equal("open", (await TodayAsync(owner.Client, site)).Quests.Single().Status);
-    }
+    // ---------- races ----------
 
     [Fact]
     public async Task Parallel_first_requests_create_exactly_one_set_of_quests()

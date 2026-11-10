@@ -12,6 +12,7 @@ public class LanternDbContext(DbContextOptions<LanternDbContext> options)
     public DbSet<Completion> Completions => Set<Completion>();
     public DbSet<Place> Places => Set<Place>();
     public DbSet<DailyQuest> DailyQuests => Set<DailyQuest>();
+    public DbSet<Submission> Submissions => Set<Submission>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -35,6 +36,24 @@ public class LanternDbContext(DbContextOptions<LanternDbContext> options)
             e.HasIndex(p => new { p.Source, p.OsmId }).IsUnique().HasFilter("[OsmId] IS NOT NULL");
             e.HasIndex(p => new { p.IsActive, p.Lat, p.Lng });
             e.HasIndex(p => new { p.CityId, p.IsActive });
+        });
+
+        builder.Entity<Submission>(e =>
+        {
+            e.ToTable("Submissions");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.RejectReason).HasMaxLength(32);
+            e.Property(x => x.PhotoPath).HasMaxLength(200);
+            e.Property(x => x.SelfiePath).HasMaxLength(200);
+            e.Property(x => x.Sha256).HasMaxLength(64);
+            e.Property(x => x.VerifiedBy).HasMaxLength(32);
+            e.Property(x => x.Summary).HasMaxLength(500);
+            e.HasIndex(x => new { x.UserId, x.DailyQuestId });
+            e.HasIndex(x => x.Sha256);
+            e.HasIndex(x => x.CreatedAt);
+            e.HasOne(x => x.DailyQuest).WithMany().HasForeignKey(x => x.DailyQuestId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<DailyQuest>(e =>

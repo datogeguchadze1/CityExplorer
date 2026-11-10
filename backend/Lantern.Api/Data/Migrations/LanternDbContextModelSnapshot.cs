@@ -135,6 +135,9 @@ namespace Lantern.Api.Data.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("nvarchar(16)");
 
+                    b.Property<double>("DistanceMeters")
+                        .HasColumnType("float");
+
                     b.Property<DateOnly>("LocalDate")
                         .HasColumnType("date");
 
@@ -264,13 +267,12 @@ namespace Lantern.Api.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
-                    b.PrimitiveCollection<string>("Days")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
                     b.Property<decimal>("Km")
                         .HasPrecision(8, 1)
                         .HasColumnType("decimal(8,1)");
+
+                    b.Property<DateOnly?>("LastCompletedDate")
+                        .HasColumnType("date");
 
                     b.Property<string>("Nickname")
                         .HasMaxLength(20)
@@ -285,10 +287,6 @@ namespace Lantern.Api.Data.Migrations
                     b.Property<int>("Streak")
                         .HasColumnType("int");
 
-                    b.PrimitiveCollection<string>("Unlocked")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
                     b.HasKey("UserId");
 
                     b.HasIndex("Nickname")
@@ -301,6 +299,81 @@ namespace Lantern.Api.Data.Migrations
                         {
                             t.HasCheckConstraint("CK_PlayerProfiles_Nickname_Length", "[Nickname] IS NULL OR LEN([Nickname]) >= 3");
                         });
+                });
+
+            modelBuilder.Entity("Lantern.Api.Data.Entities.Submission", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<double?>("AccuracyMeters")
+                        .HasColumnType("float");
+
+                    b.Property<int?>("Confidence")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("DailyQuestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<double?>("DistanceMeters")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("Lat")
+                        .HasColumnType("float");
+
+                    b.Property<double?>("Lng")
+                        .HasColumnType("float");
+
+                    b.Property<long?>("PHash")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("PhotoPath")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("RejectReason")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("SelfiePath")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Sha256")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("Summary")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("VerifiedBy")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("DailyQuestId");
+
+                    b.HasIndex("Sha256");
+
+                    b.HasIndex("UserId", "DailyQuestId");
+
+                    b.ToTable("Submissions", (string)null);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRole<System.Guid>", b =>
@@ -469,6 +542,23 @@ namespace Lantern.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Lantern.Api.Data.Entities.Submission", b =>
+                {
+                    b.HasOne("Lantern.Api.Data.Entities.DailyQuest", "DailyQuest")
+                        .WithMany()
+                        .HasForeignKey("DailyQuestId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Lantern.Api.Data.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("DailyQuest");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>

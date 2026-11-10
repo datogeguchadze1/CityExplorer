@@ -108,10 +108,10 @@ public class AuthTests(LanternFactory factory) : IClassFixture<LanternFactory>
 
         // Exact status codes on purpose: a 302 to a login page must not be mistaken for "unauthorized".
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/me")).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.SetProgressAsync(1)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.SetSettingsAsync()).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.SetNicknameAsync("Someone")).StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized,
-            (await anonymous.PostAsJsonAsync("/api/me/completions", new { items = new[] { new { questId = "a", points = 1 } } })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.PostAsync($"/api/quests/{Guid.NewGuid()}/submit", new MultipartFormDataContent())).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync($"/api/submissions/{Guid.NewGuid()}/photo")).StatusCode);
 
         var garbage = factory.NewClient("abc.def.ghi");
         Assert.Equal(HttpStatusCode.Unauthorized, (await garbage.GetAsync("/api/me")).StatusCode);

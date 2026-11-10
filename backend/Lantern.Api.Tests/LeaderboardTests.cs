@@ -22,7 +22,7 @@ public class LeaderboardFixture : LanternFactory, IAsyncLifetime
     {
         var player = await RegisterAsync();
         if (nickname is not null) (await player.Client.SetNicknameAsync(nickname)).EnsureSuccessStatusCode();
-        (await player.Client.SetProgressAsync(points, city)).EnsureSuccessStatusCode();
+        await GivePointsAsync(player, points, city);
     }
 }
 
@@ -82,7 +82,7 @@ public class LeaderboardLifecycleTests(LanternFactory factory) : IClassFixture<L
     public async Task A_player_appears_after_choosing_a_nickname_and_earning_points()
     {
         var player = await factory.RegisterAsync();
-        await player.Client.SetProgressAsync(points: 99, city: "rustavi");
+        await factory.GivePointsAsync(player, 99, "rustavi");
 
         var before = await factory.NewClient().GetFromJsonAsync<List<LeaderboardRow>>("/api/leaderboard?city=rustavi");
         Assert.Empty(before!); // points but no nickname yet
@@ -91,6 +91,6 @@ public class LeaderboardLifecycleTests(LanternFactory factory) : IClassFixture<L
 
         var after = await factory.NewClient().GetFromJsonAsync<List<LeaderboardRow>>("/api/leaderboard?city=rustavi");
         var only = Assert.Single(after!);
-        Assert.Equal(new LeaderboardRow("Latecomer", "rustavi", 99, 1), only);
+        Assert.Equal(new LeaderboardRow("Latecomer", "rustavi", 99, 0), only);
     }
 }

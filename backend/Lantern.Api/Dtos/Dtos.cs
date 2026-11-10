@@ -15,26 +15,15 @@ public sealed record MeResponse(
     int Points,
     int Streak,
     decimal Km,
-    List<int> Days,
     bool Onboarded,
-    List<string> Unlocked,
     List<string> Completed,
     bool IsAdmin);
 
-public sealed record ProgressRequest(
-    string? CityId,
-    int Points,
-    int Streak,
-    decimal Km,
-    List<int>? Days,
-    List<string>? Unlocked,
-    bool Onboarded);
+/// <summary>All the app may change about itself: its city and whether the welcome screen is done.</summary>
+public sealed record SettingsRequest(string? CityId, bool Onboarded);
 
 public sealed record NicknameRequest(string? Nickname);
 public sealed record NicknameResponse(string Nickname);
-
-public sealed record CompletionItem(string? QuestId, int Points);
-public sealed record CompletionsRequest(List<CompletionItem>? Items);
 
 // ---- public ranking ----
 public sealed record LeaderboardEntryDto(string Nickname, string CityId, int Points, int Streak);

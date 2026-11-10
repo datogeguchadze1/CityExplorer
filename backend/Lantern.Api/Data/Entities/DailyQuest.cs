@@ -24,6 +24,9 @@ public class DailyQuest
     public Guid PlaceId { get; set; }
     public Place Place { get; set; } = null!;
 
+    /// <summary>How far the place was from the player when the quest was chosen. Counts as the km walked when completed.</summary>
+    public double DistanceMeters { get; set; }
+
     public QuestDifficulty Difficulty { get; set; }
     public int Points { get; set; }
     public QuestStatus Status { get; set; }
