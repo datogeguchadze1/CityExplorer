@@ -81,6 +81,12 @@ $rg = "rg-$Name"; $sqlServer = "$Name-sql"; $db = 'Lantern'; $storage = "st$Name
 $plan = "plan-$Name"; $law = "law-$Name"; $ai = "ai-$Name"
 $url = "https://$Name.azurewebsites.net"
 
+# ---------- 2b. a new subscription must switch on each kind of service once ----------
+Write-Host "`nSwitching on the Azure services this needs (first time only, can take a few minutes)" -ForegroundColor Cyan
+foreach ($provider in 'Microsoft.Web', 'Microsoft.Sql', 'Microsoft.Storage', 'Microsoft.Insights', 'Microsoft.OperationalInsights') {
+  Invoke-Az provider register --namespace $provider --wait | Out-Null
+}
+
 # ---------- 3. resource group ----------
 Write-Host "`n[1/7] Resource group" -ForegroundColor Cyan
 Invoke-Az group create -n $rg -l $Location | Out-Null
