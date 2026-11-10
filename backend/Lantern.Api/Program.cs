@@ -62,6 +62,11 @@ builder.Services.AddScoped<RoleService>();
 builder.Services.TryAddSingleton(TimeProvider.System); // tests replace this to control "today"
 builder.Services.AddScoped<QuestService>();
 builder.Services.AddScoped<InviteService>();
+builder.Services.AddScoped<RefreshService>();
+builder.Services.AddScoped<AccountService>();
+builder.Services.AddOptions<RetentionOptions>().Bind(builder.Configuration.GetSection("Retention"));
+builder.Services.AddScoped<RetentionJob>();
+builder.Services.AddHostedService<RetentionWorker>();
 
 // ---- proof photos: storage, the check, and the service that ties them together ----
 builder.Services.AddOptions<VerificationOptions>().Bind(builder.Configuration.GetSection("Verification"));
@@ -187,7 +192,7 @@ builder.Services.AddOptions<CorsOptions>()
     .Configure<IConfiguration>((options, config) =>
     {
         var origins = config.GetSection("Cors:Origins").Get<string[]>() ?? [];
-        options.AddDefaultPolicy(policy => policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod());
+        options.AddDefaultPolicy(policy => policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()); // credentials: the refresh cookie travels with these calls
     });
 
 var app = builder.Build();

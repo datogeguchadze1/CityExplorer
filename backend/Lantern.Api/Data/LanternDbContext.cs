@@ -14,6 +14,7 @@ public class LanternDbContext(DbContextOptions<LanternDbContext> options)
     public DbSet<DailyQuest> DailyQuests => Set<DailyQuest>();
     public DbSet<Submission> Submissions => Set<Submission>();
     public DbSet<InviteCode> InviteCodes => Set<InviteCode>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -37,6 +38,17 @@ public class LanternDbContext(DbContextOptions<LanternDbContext> options)
             e.HasIndex(p => new { p.Source, p.OsmId }).IsUnique().HasFilter("[OsmId] IS NOT NULL");
             e.HasIndex(p => new { p.IsActive, p.Lat, p.Lng });
             e.HasIndex(p => new { p.CityId, p.IsActive });
+        });
+
+        builder.Entity<RefreshToken>(e =>
+        {
+            e.ToTable("RefreshTokens");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.TokenHash).HasMaxLength(64).IsRequired();
+            e.Property(x => x.UserAgent).HasMaxLength(200);
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => x.UserId);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
         });
 
         builder.Entity<InviteCode>(e =>

@@ -17,6 +17,8 @@ public static class MeEndpoints
         group.MapGet("", GetMe);
         group.MapPut("/settings", PutSettings);
         group.MapPut("/nickname", PutNickname);
+        group.MapGet("/export", ExportData);
+        group.MapDelete("", DeleteAccount);
     }
 
     private static async Task<IResult> GetMe(
@@ -44,6 +46,39 @@ public static class MeEndpoints
     /// The only game-related thing the app may save about itself. Points, streak, km and completed quests are
     /// written by the server when a photo is approved, never by the app.
     /// </summary>
+    /// <summary>Everything we hold about the player, as a download.</summary>
+    private static async Task<IResult> ExportData(
+        ClaimsPrincipal principal, AccountService accounts, HttpContext http, CancellationToken ct)
+    {
+        if (principal.GetUserId() is not { } userId) return Results.Unauthorized();
+        var data = await accounts.ExportAsync(userId, ct);
+        if (data is null) return Results.Unauthorized();
+        http.Response.Headers.CacheControl = "private, no-store";
+        return Results.Json(data, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web) { WriteIndented = true },
+            statusCode: 200, contentType: "application/json");
+    }
+
+    /// <summary>Deletes the account for good. Needs the word DELETE (and the password, if the account has one).</summary>
+    private static async Task<IResult> DeleteAccount(
+        [Microsoft.AspNetCore.Mvc.FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] DeleteAccountRequest? request, ClaimsPrincipal principal, Microsoft.AspNetCore.Identity.UserManager<Lantern.Api.Data.Entities.AppUser> users,
+        AccountService accounts, RefreshService refresh, HttpContext http, CancellationToken ct)
+    {
+        if (principal.GetUserId() is not { } userId) return Results.Unauthorized();
+        if (!string.Equals(request?.Confirm, "DELETE", StringComparison.Ordinal))
+            return Results.Problem(statusCode: 400, title: "Type DELETE to confirm.");
+
+        var user = await users.FindByIdAsync(userId.ToString());
+        if (user is null) return Results.Unauthorized();
+        if (await users.HasPasswordAsync(user) && (string.IsNullOrEmpty(request?.Password) || !await users.CheckPasswordAsync(user, request.Password)))
+            return Results.Problem(statusCode: 403, title: "That password is not right.");
+
+        var result = await accounts.DeleteAsync(user, ct);
+        if (!result.Succeeded)
+            return Results.Problem(statusCode: 500, title: "Could not delete the account. Try again.");
+        refresh.ClearCookie(http);
+        return Results.NoContent();
+    }
+
     private static async Task<IResult> PutSettings(
         SettingsRequest request, ClaimsPrincipal principal, LanternDbContext db, CancellationToken ct)
     {

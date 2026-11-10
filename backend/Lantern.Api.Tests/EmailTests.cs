@@ -184,6 +184,19 @@ public class EmailTests(EmailFactory factory) : IClassFixture<EmailFactory>
     }
 
     [Fact]
+    public async Task Resetting_the_password_signs_out_every_device()
+    {
+        var (email, reset) = await ForgotAsync();
+        var device = factory.NewClient(); // keeps its session cookie like a browser
+        Assert.Equal(HttpStatusCode.OK, (await device.PostAsJsonAsync("/api/auth/login", new { email, password = "secret1" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await device.PostAsync("/api/auth/refresh", null)).StatusCode);
+
+        await factory.NewClient().PostAsJsonAsync("/api/auth/reset-password", new { email, token = reset.Token, newPassword = "brand-new-1" });
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await device.PostAsync("/api/auth/refresh", null)).StatusCode);
+    }
+
+    [Fact]
     public async Task A_bad_token_or_a_too_short_password_is_refused_and_changes_nothing()
     {
         var (email, reset) = await ForgotAsync();

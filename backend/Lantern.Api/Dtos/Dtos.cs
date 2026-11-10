@@ -36,6 +36,9 @@ public sealed record MeResponse(
 public sealed record SettingsRequest(string? CityId, bool Onboarded);
 
 public sealed record NicknameRequest(string? Nickname);
+
+/// <summary>Confirms deleting the account: the word DELETE, and the password for accounts that have one.</summary>
+public sealed record DeleteAccountRequest(string? Confirm, string? Password);
 public sealed record NicknameResponse(string Nickname);
 
 // ---- public ranking ----

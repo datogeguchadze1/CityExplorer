@@ -6,7 +6,8 @@ public sealed class JwtOptions
 
     public string Issuer { get; set; } = "lantern-api";
     public string Audience { get; set; } = "lantern-app";
-    public int ExpiryDays { get; set; } = 7;
+    /// <summary>The access token is short-lived; the app gets a new one from the refresh cookie (see RefreshService).</summary>
+    public int ExpiryMinutes { get; set; } = 15;
 
     /// <summary>Signing key. Never commit it: in development use `dotnet user-secrets set "Jwt:Key" ...`.</summary>
     public string Key { get; set; } = "";

@@ -30,7 +30,7 @@ public sealed class JwtTokenService(IOptions<JwtOptions> options)
             Issuer = _options.Issuer,
             Audience = _options.Audience,
             Subject = new ClaimsIdentity(claims),
-            Expires = DateTime.UtcNow.AddDays(_options.ExpiryDays),
+            Expires = DateTime.UtcNow.AddMinutes(_options.ExpiryMinutes),
             SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256),
         };
         return new JsonWebTokenHandler().CreateToken(descriptor);

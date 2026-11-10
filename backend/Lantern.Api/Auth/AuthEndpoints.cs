@@ -35,6 +35,8 @@ public static class AuthEndpoints
     {
         var group = app.MapGroup("/api/auth").WithTags("Auth");
         group.MapGet("/options", Options);
+        group.MapPost("/refresh", Refresh).RequireRateLimiting(AuthRateLimitPolicy);
+        group.MapPost("/logout", Logout);
         group.MapPost("/register", Register).RequireRateLimiting(AuthRateLimitPolicy);
         group.MapPost("/login", Login).RequireRateLimiting(AuthRateLimitPolicy);
         group.MapPost("/confirm-email", ConfirmEmail).RequireRateLimiting(AuthRateLimitPolicy);
@@ -45,8 +47,40 @@ public static class AuthEndpoints
         group.MapGet("/google/callback", GoogleCallback);
     }
 
-    private static async Task<AuthResponse> ToAuthResponseAsync(AppUser user, JwtTokenService tokens, RoleService roles) =>
-        new(tokens.CreateToken(user, await roles.GetRolesAsync(user)), new UserDto(user.Id, user.Email ?? ""));
+    /// <summary>Starts a session (sets the refresh cookie) and returns the short-lived access token.</summary>
+    private static async Task<AuthResponse> ToAuthResponseAsync(
+        AppUser user, JwtTokenService tokens, RoleService roles, RefreshService refresh, HttpContext http)
+    {
+        await refresh.IssueAsync(user, http);
+        return new(tokens.CreateToken(user, await roles.GetRolesAsync(user)), new UserDto(user.Id, user.Email ?? ""));
+    }
+
+    /// <summary>
+    /// The browser app has no token after a reload (it is never kept in storage); its httpOnly cookie buys a new one here.
+    /// Only the configured web origins may call this, so another site cannot make a visitor's browser do it.
+    /// </summary>
+    private static async Task<IResult> Refresh(
+        HttpContext http, IConfiguration config, RefreshService refresh, JwtTokenService tokens, RoleService roles)
+    {
+        if (!OriginAllowed(http, config)) return Results.Problem(statusCode: 403, title: "That origin is not allowed.");
+        var user = await refresh.RotateAsync(http);
+        if (user is null) return Results.Problem(statusCode: 401, title: "Please sign in.");
+        return Results.Ok(new AuthResponse(tokens.CreateToken(user, await roles.GetRolesAsync(user)), new UserDto(user.Id, user.Email ?? "")));
+    }
+
+    private static async Task<IResult> Logout(HttpContext http, IConfiguration config, RefreshService refresh)
+    {
+        if (!OriginAllowed(http, config)) return Results.Problem(statusCode: 403, title: "That origin is not allowed.");
+        await refresh.RevokeCurrentAsync(http);
+        return Results.NoContent();
+    }
+
+    /// <summary>A browser always says where a cross-site request comes from; refuse any origin we do not serve.</summary>
+    private static bool OriginAllowed(HttpContext http, IConfiguration config)
+    {
+        var origin = http.Request.Headers.Origin.ToString();
+        return string.IsNullOrEmpty(origin) || AllowedOrigins(config).Contains(origin.TrimEnd('/'), StringComparer.OrdinalIgnoreCase);
+    }
 
     private static async Task<IResult> Register(
         RegisterRequest request,
@@ -56,7 +90,9 @@ public static class AuthEndpoints
         RoleService roles,
         AccountMailer mailer,
         InviteService invites,
-        IConfiguration config)
+        IConfiguration config,
+        RefreshService refresh,
+        HttpContext http)
     {
         var email = request.Email?.Trim();
         if (string.IsNullOrEmpty(email) || !MailAddress.TryCreate(email, out _))
@@ -90,7 +126,7 @@ public static class AuthEndpoints
             return Results.Accepted(value: new ConfirmationRequiredResponse(true, email));
         }
 
-        return Results.Ok(await ToAuthResponseAsync(user, tokens, roles));
+        return Results.Ok(await ToAuthResponseAsync(user, tokens, roles, refresh, http));
     }
 
     private static async Task<IResult> Login(
@@ -98,7 +134,9 @@ public static class AuthEndpoints
         UserManager<AppUser> users,
         JwtTokenService tokens,
         RoleService roles,
-        IConfiguration config)
+        IConfiguration config,
+        RefreshService refresh,
+        HttpContext http)
     {
         // Same answer for "no such user" and "wrong password" so the API does not reveal which emails exist.
         var invalid = Results.Problem(statusCode: 401, title: "Wrong email or password.");
@@ -127,7 +165,7 @@ public static class AuthEndpoints
                 title: "Please confirm your email first. We sent you a link.",
                 extensions: new Dictionary<string, object?> { ["code"] = "email_not_confirmed" });
 
-        return Results.Ok(await ToAuthResponseAsync(user, tokens, roles));
+        return Results.Ok(await ToAuthResponseAsync(user, tokens, roles, refresh, http));
     }
 
     private static IResult InvalidLink() =>
@@ -135,7 +173,8 @@ public static class AuthEndpoints
 
     /// <summary>The link in the confirmation email lands here (via the web app). Confirming also signs the player in.</summary>
     private static async Task<IResult> ConfirmEmail(
-        ConfirmEmailRequest request, UserManager<AppUser> users, JwtTokenService tokens, RoleService roles)
+        ConfirmEmailRequest request, UserManager<AppUser> users, JwtTokenService tokens, RoleService roles,
+        RefreshService refresh, HttpContext http)
     {
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Token)) return InvalidLink();
         var user = await users.FindByEmailAsync(request.Email.Trim());
@@ -143,7 +182,7 @@ public static class AuthEndpoints
 
         var result = await users.ConfirmEmailAsync(user, request.Token);
         if (!result.Succeeded) return InvalidLink();
-        return Results.Ok(await ToAuthResponseAsync(user, tokens, roles));
+        return Results.Ok(await ToAuthResponseAsync(user, tokens, roles, refresh, http));
     }
 
     /// <summary>Always 204, whether or not the address has an account, so it cannot be used to find out who is registered.</summary>
@@ -163,7 +202,7 @@ public static class AuthEndpoints
         return Results.NoContent();
     }
 
-    private static async Task<IResult> ResetPassword(ResetPasswordRequest request, UserManager<AppUser> users)
+    private static async Task<IResult> ResetPassword(ResetPasswordRequest request, UserManager<AppUser> users, RefreshService refresh)
     {
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Token)) return InvalidLink();
         if (string.IsNullOrEmpty(request.NewPassword))
@@ -188,6 +227,7 @@ public static class AuthEndpoints
         }
         await users.SetLockoutEndDateAsync(user, null);
         await users.ResetAccessFailedCountAsync(user);
+        await refresh.RevokeAllAsync(user.Id); // a reset means the old password may have leaked: sign every device out
         return Results.NoContent();
     }
 
@@ -229,7 +269,8 @@ public static class AuthEndpoints
         LanternDbContext db,
         JwtTokenService tokens,
         RoleService roles,
-        InviteService invites)
+        InviteService invites,
+        RefreshService refresh)
     {
         var origin = ResolveReturnOrigin(config, returnUrl);
         if (origin is null)
@@ -272,7 +313,9 @@ public static class AuthEndpoints
         }
 
         await http.SignOutAsync(ExternalScheme);
-        // The token travels in the URL fragment, which browsers never send to servers or put in logs.
-        return Results.Redirect($"{origin}/auth/callback#token={tokens.CreateToken(user, await roles.GetRolesAsync(user))}");
+        // No token in the URL at all: the session cookie is set here, and the page we send the player to
+        // asks /api/auth/refresh for its access token.
+        await refresh.IssueAsync(user, http);
+        return Results.Redirect($"{origin}/auth/callback");
     }
 }
