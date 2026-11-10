@@ -1,10 +1,12 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Award, Flame, Lock, User } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { NicknameDialog } from "@/components/NicknameDialog";
 import { badgeIcons } from "@/components/QuestSheet";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { apiFetch } from "@/lib/api";
 import { badges } from "@/data/badges";
 import { cities } from "@/data/cities";
 import { useI18n } from "@/i18n";
@@ -28,6 +30,121 @@ export const Route = createFileRoute("/profile")({
   }),
   component: ProfilePage,
 });
+
+/** Download everything we hold about the player, or delete the account for good. */
+function AccountData() {
+  const { signOut } = useAuth();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [confirm, setConfirm] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function download() {
+    setError(null);
+    try {
+      const data = await apiFetch<unknown>("/api/me/export");
+      const url = URL.createObjectURL(
+        new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
+      );
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "lantern-my-data.json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 5000);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not download your data.");
+    }
+  }
+
+  async function remove() {
+    setBusy(true);
+    setError(null);
+    try {
+      await apiFetch("/api/me", { method: "DELETE", json: { confirm, password } });
+      await signOut();
+      void navigate({ to: "/" });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not delete the account.");
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="mt-5" aria-label="Your data">
+      <h2 className="mb-2 font-display text-lg font-semibold">Your data</h2>
+      <div className="divide-y divide-border rounded-2xl border border-border bg-card">
+        <button
+          type="button"
+          onClick={() => void download()}
+          className="flex h-[52px] w-full items-center justify-between px-3.5 text-[15px] font-medium"
+        >
+          Download my data
+          <span className="text-sm text-muted-foreground">JSON</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="flex h-[52px] w-full items-center justify-between px-3.5 text-[15px] font-medium text-destructive"
+        >
+          Delete my account
+        </button>
+      </div>
+      {error && !open && (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          {error}
+        </p>
+      )}
+
+      <Dialog open={open} onOpenChange={(o) => !busy && setOpen(o)}>
+        <DialogContent className="surface-card max-w-md rounded-3xl">
+          <DialogHeader>
+            <DialogTitle className="font-display text-2xl">Delete your account?</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            This permanently deletes your points, streak, ranking entry and every photo we still
+            hold. It cannot be undone.
+          </p>
+          <label htmlFor="del-confirm" className="text-sm font-medium">
+            Type DELETE to confirm
+          </label>
+          <input
+            id="del-confirm"
+            value={confirm}
+            onChange={(e) => setConfirm(e.target.value)}
+            autoComplete="off"
+            className="h-11 w-full rounded-xl border border-border bg-card px-3 text-[15px]"
+          />
+          <label htmlFor="del-pw" className="text-sm font-medium">
+            Password (leave empty if you only use Google)
+          </label>
+          <input
+            id="del-pw"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
+            className="h-11 w-full rounded-xl border border-border bg-card px-3 text-[15px]"
+          />
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          <button
+            type="button"
+            disabled={confirm !== "DELETE" || busy}
+            onClick={() => void remove()}
+            className="h-12 rounded-xl bg-destructive font-semibold text-destructive-foreground disabled:opacity-50"
+          >
+            {busy ? "Deleting…" : "Delete everything"}
+          </button>
+        </DialogContent>
+      </Dialog>
+    </section>
+  );
+}
 
 function ProfilePage() {
   const { t, loc, lang, setLang, pts } = useI18n();
@@ -207,6 +324,23 @@ function ProfilePage() {
           </Link>
         )}
       </div>
+
+      {user && <AccountData />}
+
+      <p className="mt-6 flex justify-center gap-4 text-sm text-muted-foreground">
+        <Link
+          to="/privacy"
+          className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
+        >
+          Privacy
+        </Link>
+        <Link
+          to="/terms"
+          className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
+        >
+          Terms
+        </Link>
+      </p>
 
       <NicknameDialog open={nickOpen} onOpenChange={setNickOpen} />
     </AppShell>

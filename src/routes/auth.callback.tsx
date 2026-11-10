@@ -9,7 +9,7 @@ export const Route = createFileRoute("/auth/callback")({
   component: AuthCallbackPage,
 });
 
-/** Google sends the player here as /auth/callback#token=...; we store the token and continue. */
+/** Google sends the player here after the server has set the session cookie; we fetch the access token and continue. */
 function AuthCallbackPage() {
   const { t } = useI18n();
   const { completeExternalLogin } = useAuth();
@@ -20,15 +20,7 @@ function AuthCallbackPage() {
     if (started.current) return; // React strict mode runs effects twice in development
     started.current = true;
 
-    const token = new URLSearchParams(window.location.hash.slice(1)).get("token");
-    // Remove the token from the address bar and history straight away.
-    window.history.replaceState(null, "", window.location.pathname);
-
-    if (!token) {
-      void navigate({ to: "/login" });
-      return;
-    }
-    void completeExternalLogin(token).then((error) => {
+    void completeExternalLogin().then((error) => {
       void navigate({ to: error ? "/login" : "/" });
     });
   }, [completeExternalLogin, navigate]);

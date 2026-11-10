@@ -14,6 +14,7 @@ import {
   apiFetch,
   getToken,
   onTokenChange,
+  refreshSession,
   setToken,
   type AuthResponse,
   type ConfirmationRequired,
@@ -33,8 +34,8 @@ type AuthCtx = {
   confirmEmail: (email: string, token: string) => Promise<string | null>;
   /** Leaves the page for Google. Resolves with an error message only if that is not possible. */
   signInWithGoogle: (inviteCode?: string) => Promise<string | null>;
-  /** Used by /auth/callback after Google sends the player back with a token. */
-  completeExternalLogin: (token: string) => Promise<string | null>;
+  /** Used by /auth/callback after Google sends the player back: the session cookie is already set. */
+  completeExternalLogin: () => Promise<string | null>;
   signOut: () => Promise<void>;
 };
 
@@ -51,31 +52,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  // Work out who is signed in from the saved token. A rejected token (401) signs the player out;
-  // if the API simply can't be reached we KEEP the token and try again a few times.
+  // Work out who is signed in: the browser's session cookie buys an access token. No session (401) means signed out;
+  // if the API simply can't be reached we try again a few times.
   const bootstrap = useCallback(async (attempt = 0) => {
-    if (!getToken()) {
-      setUser(null);
-      setLoading(false);
-      return;
-    }
     try {
-      const me = await apiFetch<MeResponse>("/api/me");
-      setUser({ id: me.id, email: me.email });
+      const auth = await refreshSession();
+      setUser(auth ? { id: auth.user.id, email: auth.user.email } : null);
       setLoading(false);
-    } catch (e) {
+    } catch {
       setLoading(false);
-      if (e instanceof ApiError && e.status === 401) {
-        setUser(null);
-      } else if (attempt < 3) {
+      if (attempt < 3)
         retryTimer.current = setTimeout(() => void bootstrap(attempt + 1), 2000 * 2 ** attempt);
-      }
     }
   }, []);
 
   useEffect(() => {
     void bootstrap();
-    // If the token disappears (sign-out, or the server rejected it), the user is gone too.
+    // If the session ends (sign-out, or the server rejected it), the user is gone too.
     const off = onTokenChange(() => {
       if (!getToken()) setUser(null);
     });
@@ -162,11 +155,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return null;
   }, []);
 
-  const completeExternalLogin = useCallback(async (token: string) => {
-    setToken(token);
+  const completeExternalLogin = useCallback(async () => {
     try {
-      const me = await apiFetch<MeResponse>("/api/me");
-      setUser({ id: me.id, email: me.email });
+      const auth = await refreshSession();
+      if (!auth) return "Sign-in did not finish. Please try again.";
+      setUser({ id: auth.user.id, email: auth.user.email });
       setLoading(false);
       return null;
     } catch (e) {
@@ -175,6 +168,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
+    // End the session on the server (it removes the cookie); do not let a network hiccup keep the player signed in here.
+    await apiFetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
     setToken(null);
     setUser(null);
     queryClient.removeQueries({ queryKey: ["my-nickname"] });

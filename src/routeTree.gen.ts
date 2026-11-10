@@ -14,7 +14,9 @@ import { Route as ExplorerRouteImport } from './routes/explorer'
 import { Route as ForgotRouteImport } from './routes/forgot'
 import { Route as LeaderboardRouteImport } from './routes/leaderboard'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as ProfileRouteImport } from './routes/profile'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as WelcomeRouteImport } from './routes/welcome'
 import { Route as AdminInvitesRouteImport } from './routes/admin.invites'
 import { Route as AdminPlacesRouteImport } from './routes/admin.places'
@@ -47,9 +49,19 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProfileRoute = ProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const WelcomeRoute = WelcomeRouteImport.update({
@@ -89,7 +101,9 @@ export interface FileRoutesByFullPath {
   '/forgot': typeof ForgotRoute
   '/leaderboard': typeof LeaderboardRoute
   '/login': typeof LoginRoute
+  '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
+  '/terms': typeof TermsRoute
   '/welcome': typeof WelcomeRoute
   '/admin/invites': typeof AdminInvitesRoute
   '/admin/places': typeof AdminPlacesRoute
@@ -103,7 +117,9 @@ export interface FileRoutesByTo {
   '/forgot': typeof ForgotRoute
   '/leaderboard': typeof LeaderboardRoute
   '/login': typeof LoginRoute
+  '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
+  '/terms': typeof TermsRoute
   '/welcome': typeof WelcomeRoute
   '/admin/invites': typeof AdminInvitesRoute
   '/admin/places': typeof AdminPlacesRoute
@@ -118,7 +134,9 @@ export interface FileRoutesById {
   '/forgot': typeof ForgotRoute
   '/leaderboard': typeof LeaderboardRoute
   '/login': typeof LoginRoute
+  '/privacy': typeof PrivacyRoute
   '/profile': typeof ProfileRoute
+  '/terms': typeof TermsRoute
   '/welcome': typeof WelcomeRoute
   '/admin/invites': typeof AdminInvitesRoute
   '/admin/places': typeof AdminPlacesRoute
@@ -134,7 +152,9 @@ export interface FileRouteTypes {
     | '/forgot'
     | '/leaderboard'
     | '/login'
+    | '/privacy'
     | '/profile'
+    | '/terms'
     | '/welcome'
     | '/admin/invites'
     | '/admin/places'
@@ -148,7 +168,9 @@ export interface FileRouteTypes {
     | '/forgot'
     | '/leaderboard'
     | '/login'
+    | '/privacy'
     | '/profile'
+    | '/terms'
     | '/welcome'
     | '/admin/invites'
     | '/admin/places'
@@ -162,7 +184,9 @@ export interface FileRouteTypes {
     | '/forgot'
     | '/leaderboard'
     | '/login'
+    | '/privacy'
     | '/profile'
+    | '/terms'
     | '/welcome'
     | '/admin/invites'
     | '/admin/places'
@@ -177,7 +201,9 @@ export interface RootRouteChildren {
   ForgotRoute: typeof ForgotRoute
   LeaderboardRoute: typeof LeaderboardRoute
   LoginRoute: typeof LoginRoute
+  PrivacyRoute: typeof PrivacyRoute
   ProfileRoute: typeof ProfileRoute
+  TermsRoute: typeof TermsRoute
   WelcomeRoute: typeof WelcomeRoute
   AdminInvitesRoute: typeof AdminInvitesRoute
   AdminPlacesRoute: typeof AdminPlacesRoute
@@ -223,11 +249,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/profile': {
       id: '/profile'
       path: '/profile'
       fullPath: '/profile'
       preLoaderRoute: typeof ProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/welcome': {
@@ -281,7 +321,9 @@ const rootRouteChildren: RootRouteChildren = {
   ForgotRoute: ForgotRoute,
   LeaderboardRoute: LeaderboardRoute,
   LoginRoute: LoginRoute,
+  PrivacyRoute: PrivacyRoute,
   ProfileRoute: ProfileRoute,
+  TermsRoute: TermsRoute,
   WelcomeRoute: WelcomeRoute,
   AdminInvitesRoute: AdminInvitesRoute,
   AdminPlacesRoute: AdminPlacesRoute,

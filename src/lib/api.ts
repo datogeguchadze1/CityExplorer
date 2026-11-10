@@ -1,29 +1,27 @@
 /**
  * Tiny client for the Lantern API (the C# backend in /backend).
- * Sends the player's JWT as a Bearer token and turns error responses into ApiError.
+ *
+ * Sign-in: the server keeps the player signed in with an httpOnly cookie that JavaScript cannot read. The app only ever
+ * holds a short-lived access token, in memory (never in localStorage), and asks /api/auth/refresh for a new one when
+ * it is missing (after a reload) or has expired.
  */
-
-const TOKEN_KEY = "lantern.token";
 
 export const API_URL: string =
   (import.meta.env["VITE_API_URL"] as string | undefined)?.replace(/\/+$/, "") ||
   "http://localhost:5080";
 
-// ---- token storage (localStorage; guarded because the app is also rendered on the server) ----
+// ---- access token (memory only) ----
+
+let accessToken: string | null = null;
 
 export function getToken(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return window.localStorage.getItem(TOKEN_KEY);
-  } catch {
-    return null;
-  }
+  return accessToken;
 }
 
 type TokenListener = () => void;
 const listeners = new Set<TokenListener>();
 
-/** Called whenever the token changes (sign-in, sign-out, or the server rejected it). */
+/** Called whenever the token changes (sign-in, sign-out, or the session ended). */
 export function onTokenChange(listener: TokenListener): () => void {
   listeners.add(listener);
   return () => {
@@ -32,13 +30,7 @@ export function onTokenChange(listener: TokenListener): () => void {
 }
 
 export function setToken(token: string | null): void {
-  if (typeof window === "undefined") return;
-  try {
-    if (token) window.localStorage.setItem(TOKEN_KEY, token);
-    else window.localStorage.removeItem(TOKEN_KEY);
-  } catch {
-    /* storage unavailable: the player simply stays signed out */
-  }
+  accessToken = token;
   listeners.forEach((l) => l());
 }
 
@@ -57,10 +49,40 @@ export class ApiError extends Error {
   }
 }
 
-type Init = Omit<RequestInit, "body"> & { json?: unknown; form?: FormData };
+type Init = Omit<RequestInit, "body"> & { json?: unknown; form?: FormData; noRefresh?: boolean };
+
+let refreshing: Promise<AuthResponse | null> | null = null;
+
+/**
+ * Asks the server for a new access token using the session cookie. Resolves null if there is no valid session.
+ * Several callers at once share one request (the cookie is swapped for a new one each time, so parallel calls would clash).
+ */
+export function refreshSession(): Promise<AuthResponse | null> {
+  refreshing ??= (async () => {
+    let response: Response;
+    try {
+      response = await fetch(`${API_URL}/api/auth/refresh`, {
+        method: "POST",
+        credentials: "include",
+      });
+    } catch {
+      throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
+    }
+    if (!response.ok) {
+      setToken(null);
+      return null;
+    }
+    const auth = (await response.json()) as AuthResponse;
+    setToken(auth.token);
+    return auth;
+  })().finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+}
 
 export async function apiFetch<T = void>(path: string, init: Init = {}): Promise<T> {
-  const { json, form, headers, ...rest } = init;
+  const { json, form, headers, noRefresh, ...rest } = init;
   const token = getToken();
   const finalHeaders = new Headers(headers);
   if (json !== undefined) finalHeaders.set("Content-Type", "application/json");
@@ -70,6 +92,7 @@ export async function apiFetch<T = void>(path: string, init: Init = {}): Promise
   try {
     response = await fetch(`${API_URL}${path}`, {
       ...rest,
+      credentials: "include", // the session cookie travels with every call to our own API
       headers: finalHeaders,
       ...(json !== undefined ? { body: JSON.stringify(json) } : {}),
       ...(form !== undefined ? { body: form } : {}), // the browser sets the multipart Content-Type itself
@@ -79,8 +102,13 @@ export async function apiFetch<T = void>(path: string, init: Init = {}): Promise
   }
 
   if (!response.ok) {
-    // The server said the token is no good: forget it. (Network errors above keep the token.)
-    if (response.status === 401 && token) setToken(null);
+    // The access token ran out (they last 15 minutes): get a new one from the session cookie and try once more.
+    // (Network errors above keep the session; only a real "no" from the server ends it.)
+    if (response.status === 401 && token && !noRefresh && !path.startsWith("/api/auth/")) {
+      const renewed = await refreshSession();
+      if (renewed) return apiFetch<T>(path, { ...init, noRefresh: true });
+      throw new ApiError(401, "Please sign in again.");
+    }
     let message = `Request failed (${response.status}).`;
     let code: string | undefined;
     try {

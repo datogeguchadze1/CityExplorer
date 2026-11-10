@@ -239,6 +239,17 @@ function LoginPage() {
         >
           {t("auth.guest")}
         </Link>
+        <p className="mt-1 text-center text-[13px] text-muted-foreground">
+          By continuing you agree to our{" "}
+          <Link to="/terms" className="underline">
+            Terms
+          </Link>{" "}
+          and{" "}
+          <Link to="/privacy" className="underline">
+            Privacy notice
+          </Link>
+          .
+        </p>
       </div>
     </main>
   );
