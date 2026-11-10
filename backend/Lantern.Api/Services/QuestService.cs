@@ -17,6 +17,12 @@ public sealed class QuestService(LanternDbContext db, TimeProvider clock)
     /// <summary>A place is a candidate if it fits the difficulty almost as well (within this many meters of score) as the best one.</summary>
     public const double FitToleranceMeters = 400;
 
+    /// <summary>
+    /// A hand-picked place is used whenever one fits the difficulty's distance this closely (at least 400 m, or 40% of the target),
+    /// even if an imported place fits slightly better. Only when no hand-picked place fits does the choice fall back to imported ones.
+    /// </summary>
+    public static double CuratedFitMeters(double target) => Math.Max(400, target * 0.4);
+
     /// <summary>Don't repeat a place the player was sent to within this many days (if there are other choices).</summary>
     public const int NoRepeatDays = 14;
 
@@ -83,6 +89,8 @@ public sealed class QuestService(LanternDbContext db, TimeProvider clock)
             var pool = nearby.Where(x => !used.Contains(x.Place.Id)).ToList();
             var fresh = pool.Where(x => !recent.Contains(x.Place.Id)).ToList();
             if (fresh.Count > 0) pool = fresh;
+            var curatedFit = pool.Where(x => x.Place.Source == PlaceSource.Curated && Math.Abs(x.Distance - target) <= CuratedFitMeters(target)).ToList();
+            if (curatedFit.Count > 0) pool = curatedFit;
             if (pool.Count == 0) continue;
 
             // Rank by how far each place is from this difficulty's target distance; hand-made places count for more

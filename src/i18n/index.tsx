@@ -258,6 +258,23 @@ const dict = {
   },
   "profile.nickname": { ka: "ზედმეტსახელი", en: "Nickname" },
   "profile.nickNotSet": { ka: "არ არის არჩეული", en: "Not set" },
+  "exp.intro": {
+    ka: "უფასო საფეხმავლო მარშრუტები თბილისში, რეალური ადგილებით.",
+    en: "Free walking tours through Tbilisi, made of real places.",
+  },
+  "exp.loading": { ka: "ტურები იტვირთება…", en: "Loading the tours…" },
+  "exp.loadError": { ka: "ტურები ვერ ჩაიტვირთა.", en: "Couldn't load the tours." },
+  "exp.notFound": { ka: "ეს ტური ვერ მოიძებნა.", en: "We couldn't find that tour." },
+  "exp.allTours": { ka: "ყველა ტური", en: "All tours" },
+  "exp.places": { ka: "ადგილი", en: "places" },
+  "exp.hour": { ka: "სთ", en: "h" },
+  "exp.min": { ka: "წთ", en: "min" },
+  "exp.visited": { ka: "მონახულებულია", en: "visited" },
+  "exp.openMaps": { ka: "რუკაზე ნახვა", en: "Open in Maps" },
+  "exp.howItWorks": {
+    ka: "ტური გზამკვლევია. ადგილი ქულებს მაშინ გაძლევს, როცა დღევანდელ დავალებებში გამოჩნდება და იქ ფოტოს გადაიღებ.",
+    en: "A tour is a guide. A place earns points when it shows up in today's quests and you photograph it there.",
+  },
   "exp.soonTitle": { ka: "მარშრუტები მალე გამოჩნდება", en: "Guided tours are coming soon" },
   "exp.soonBody": {
     ka: "ვარჩევთ რეალურ ადგილებს, რომ ყოველი მარშრუტი ღირდეს გავლად. ჯერჯერობით ყოველდღიური დავალებები ქალაქის გაცნობის საუკეთესო გზაა.",

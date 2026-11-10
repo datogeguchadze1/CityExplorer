@@ -129,6 +129,33 @@ export async function apiFetch<T = void>(path: string, init: Init = {}): Promise
 
 export type AuthResponse = { token: string; user: { id: string; email: string } };
 
+export type TourSummary = {
+  slug: string;
+  title: LocalizedText;
+  description: LocalizedText;
+  minutes: number;
+  stopCount: number;
+  visitedCount: number;
+};
+
+export type TourStop = { position: number; place: PlaceDto; visited: boolean };
+
+export type TourDto = {
+  slug: string;
+  title: LocalizedText;
+  description: LocalizedText;
+  minutes: number;
+  stops: TourStop[];
+};
+
+export type ContentSeedResult = {
+  placesAdded: number;
+  placesUpdated: number;
+  placesSkippedEdited: number;
+  importedDuplicatesHidden: number;
+  toursSaved: number;
+};
+
 export type SeasonDto = {
   id: string;
   name: string;

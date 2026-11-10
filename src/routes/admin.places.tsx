@@ -10,6 +10,7 @@ import {
   apiFetch,
   type AdminPlace,
   type AdminPlacesResponse,
+  type ContentSeedResult,
   type OsmImportResult,
   type PlaceUpsert,
 } from "@/lib/api";
@@ -135,6 +136,20 @@ function PlacesManager() {
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["admin-places"] });
 
+  const [seedMessage, setSeedMessage] = useState<string | null>(null);
+  const seedContent = useMutation({
+    mutationFn: () => apiFetch<ContentSeedResult>("/api/admin/content/tbilisi", { method: "POST" }),
+    onSuccess: (r) => {
+      setSeedMessage(
+        `Places: ${r.placesAdded} new, ${r.placesUpdated} refreshed, ${r.placesSkippedEdited} left alone (you edited them). ${r.importedDuplicatesHidden} imported copies switched off. ${r.toursSaved} tours saved.`,
+      );
+      void refresh();
+      void queryClient.invalidateQueries({ queryKey: ["tours"] });
+      void queryClient.invalidateQueries({ queryKey: ["tour"] });
+    },
+    onError: (e) => setSeedMessage(e instanceof Error ? e.message : "Could not load the content."),
+  });
+
   const importOsm = useMutation({
     mutationFn: () =>
       apiFetch<OsmImportResult>(`/api/admin/places/import-osm?city=${importCity}`, {
@@ -195,6 +210,31 @@ function PlacesManager() {
         {importMessage && (
           <p role="status" className="w-full text-sm text-muted-foreground">
             {importMessage}
+          </p>
+        )}
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-card p-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold">Curated Tbilisi content</p>
+          <p className="text-[13px] text-muted-foreground">
+            38 hand-picked places and 6 tours. Safe to run again: places you edited are kept.
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={seedContent.isPending}
+          onClick={() => {
+            setSeedMessage(null);
+            seedContent.mutate();
+          }}
+          className="inline-flex h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-semibold transition-colors hover:bg-secondary disabled:opacity-60"
+        >
+          <Download className="size-4" aria-hidden /> {seedContent.isPending ? "Loading…" : "Load"}
+        </button>
+        {seedMessage && (
+          <p role="status" className="w-full text-sm text-muted-foreground">
+            {seedMessage}
           </p>
         )}
       </div>

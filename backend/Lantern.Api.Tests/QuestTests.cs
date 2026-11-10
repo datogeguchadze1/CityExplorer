@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using Lantern.Api.Data.Entities;
 using Lantern.Api.Domain;
 using Lantern.Api.Dtos;
+using Lantern.Api.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace Lantern.Api.Tests;
@@ -150,6 +151,41 @@ public class QuestTests(LanternFactory factory) : IClassFixture<LanternFactory>
         Assert.Equal("2026-11-11", after.Date);
         Assert.Empty(before.Quests.Select(q => q.Id).Intersect(after.Quests.Select(q => q.Id)));
     }
+
+    [Fact]
+    public async Task A_hand_picked_place_wins_when_it_fits_the_distance_even_if_an_imported_one_fits_better()
+    {
+        factory.Clock.SetUtcNow(Morning);
+        var site = Site(13);
+        await AddPlaceAsync(North(site, 500), "Imported, perfect fit", PlaceSource.Osm); // exactly the easy distance
+        await AddPlaceAsync(North(site, 800), "Hand-picked, close enough");               // 300 m off: within tolerance
+        var player = await factory.RegisterAsync();
+
+        var easy = (await TodayAsync(player.Client, site)).Quests.First(q => q.Difficulty == "easy");
+
+        Assert.Equal("Hand-picked, close enough", easy.Place.Title.En);
+    }
+
+    [Fact]
+    public async Task An_imported_place_is_used_when_no_hand_picked_place_fits_the_distance()
+    {
+        factory.Clock.SetUtcNow(Morning);
+        var site = Site(14);
+        await AddPlaceAsync(North(site, 500), "Imported, near", PlaceSource.Osm);
+        await AddPlaceAsync(North(site, 1_800), "Hand-picked, far for an easy quest");   // 1.3 km off the easy distance
+
+        var player = await factory.RegisterAsync();
+        var easy = (await TodayAsync(player.Client, site)).Quests.First(q => q.Difficulty == "easy");
+
+        Assert.Equal("Imported, near", easy.Place.Title.En);
+    }
+
+    [Theory]
+    [InlineData(500, 400)]
+    [InlineData(2_000, 800)]
+    [InlineData(4_500, 1_800)]
+    public void The_tolerance_for_hand_picked_places_grows_with_the_distance(double target, double expected) =>
+        Assert.Equal(expected, QuestService.CuratedFitMeters(target));
 
     // ---------- not enough places ----------
 
