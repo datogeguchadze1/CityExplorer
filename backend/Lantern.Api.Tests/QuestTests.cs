@@ -15,6 +15,9 @@ public class QuestTests(LanternFactory factory) : IClassFixture<LanternFactory>
 {
     private static readonly DateTimeOffset Morning = DateTimeOffset.Parse("2026-11-10T08:00:00Z");
 
+    private readonly LanternFactory _f = SetLog(factory);
+    private static LanternFactory SetLog(LanternFactory f) { ErrorsHolder.Log = f.ServerErrors; return f; }
+
     /// <summary>A map position far (50+ km) from every other site.</summary>
     private static (double Lat, double Lng) Site(int n) => (40.0 + n * 0.5, 40.0 + n * 0.5);
 
@@ -42,10 +45,14 @@ public class QuestTests(LanternFactory factory) : IClassFixture<LanternFactory>
         return place;
     }
 
+    /// <summary>Lets the static helper name the server's logged errors in a failure message.</summary>
+    private static class ErrorsHolder { public static ErrorLog? Log; public static string Current => Log?.ToString() ?? ""; }
+
     private static async Task<TodayQuestsResponse> TodayAsync(HttpClient client, (double Lat, double Lng) at)
     {
         var response = await client.GetAsync($"/api/quests/today?lat={at.Lat.ToString(System.Globalization.CultureInfo.InvariantCulture)}&lng={at.Lng.ToString(System.Globalization.CultureInfo.InvariantCulture)}");
-        response.EnsureSuccessStatusCode();
+        if (!response.IsSuccessStatusCode)
+            throw new Exception($"{(int)response.StatusCode}: {await response.Content.ReadAsStringAsync()} SERVER LOG: {ErrorsHolder.Current}"); // show why, not just "500"
         return (await response.Content.ReadFromJsonAsync<TodayQuestsResponse>())!;
     }
 

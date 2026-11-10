@@ -16,6 +16,7 @@ import { Route as LeaderboardRouteImport } from './routes/leaderboard'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as ProfileRouteImport } from './routes/profile'
 import { Route as WelcomeRouteImport } from './routes/welcome'
+import { Route as AdminInvitesRouteImport } from './routes/admin.invites'
 import { Route as AdminPlacesRouteImport } from './routes/admin.places'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as AuthConfirmRouteImport } from './routes/auth.confirm'
@@ -56,6 +57,11 @@ const WelcomeRoute = WelcomeRouteImport.update({
   path: '/welcome',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminInvitesRoute = AdminInvitesRouteImport.update({
+  id: '/admin/invites',
+  path: '/admin/invites',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminPlacesRoute = AdminPlacesRouteImport.update({
   id: '/admin/places',
   path: '/admin/places',
@@ -85,6 +91,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/profile': typeof ProfileRoute
   '/welcome': typeof WelcomeRoute
+  '/admin/invites': typeof AdminInvitesRoute
   '/admin/places': typeof AdminPlacesRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
@@ -98,6 +105,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/profile': typeof ProfileRoute
   '/welcome': typeof WelcomeRoute
+  '/admin/invites': typeof AdminInvitesRoute
   '/admin/places': typeof AdminPlacesRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
@@ -112,6 +120,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/profile': typeof ProfileRoute
   '/welcome': typeof WelcomeRoute
+  '/admin/invites': typeof AdminInvitesRoute
   '/admin/places': typeof AdminPlacesRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/auth/confirm': typeof AuthConfirmRoute
@@ -127,6 +136,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/profile'
     | '/welcome'
+    | '/admin/invites'
     | '/admin/places'
     | '/auth/callback'
     | '/auth/confirm'
@@ -140,6 +150,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/profile'
     | '/welcome'
+    | '/admin/invites'
     | '/admin/places'
     | '/auth/callback'
     | '/auth/confirm'
@@ -153,6 +164,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/profile'
     | '/welcome'
+    | '/admin/invites'
     | '/admin/places'
     | '/auth/callback'
     | '/auth/confirm'
@@ -167,6 +179,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   ProfileRoute: typeof ProfileRoute
   WelcomeRoute: typeof WelcomeRoute
+  AdminInvitesRoute: typeof AdminInvitesRoute
   AdminPlacesRoute: typeof AdminPlacesRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   AuthConfirmRoute: typeof AuthConfirmRoute
@@ -224,6 +237,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof WelcomeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/invites': {
+      id: '/admin/invites'
+      path: '/admin/invites'
+      fullPath: '/admin/invites'
+      preLoaderRoute: typeof AdminInvitesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/places': {
       id: '/admin/places'
       path: '/admin/places'
@@ -263,6 +283,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   ProfileRoute: ProfileRoute,
   WelcomeRoute: WelcomeRoute,
+  AdminInvitesRoute: AdminInvitesRoute,
   AdminPlacesRoute: AdminPlacesRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   AuthConfirmRoute: AuthConfirmRoute,

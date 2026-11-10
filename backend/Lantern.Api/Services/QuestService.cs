@@ -38,9 +38,24 @@ public sealed class QuestService(LanternDbContext db, TimeProvider clock)
     /// </summary>
     public async Task<List<DailyQuest>> GetOrCreateTodayAsync(Guid userId, double lat, double lng, CancellationToken ct = default)
     {
+        // Several first requests can arrive together (the app, a second tab, a retry). If one loses the race to
+        // create the quests, try again: it will then find the winner's quests (or add whatever is still missing).
+        var result = new List<DailyQuest>();
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            var (quests, conflict) = await GetOrCreateOnceAsync(userId, lat, lng, ct);
+            result = quests;
+            if (!conflict || quests.Count >= Bands.Length) break;
+            await Task.Delay(50 * (attempt + 1), ct);
+        }
+        return result;
+    }
+
+    private async Task<(List<DailyQuest> Quests, bool Conflict)> GetOrCreateOnceAsync(Guid userId, double lat, double lng, CancellationToken ct)
+    {
         var today = GeorgiaTime.Today(clock);
         var existing = await LoadAsync(userId, today, ct);
-        if (existing.Count >= Bands.Length) return existing;
+        if (existing.Count >= Bands.Length) return (existing, false);
 
         var have = existing.Select(q => q.Difficulty).ToHashSet();
         var used = existing.Select(q => q.PlaceId).ToHashSet();
@@ -94,17 +109,28 @@ public sealed class QuestService(LanternDbContext db, TimeProvider clock)
             used.Add(choice.Id);
         }
 
+        var conflict = false;
         try
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is SqlException { Number: 2601 or 2627 })
+        catch (Exception ex) when (HasSqlError(ex, 2601, 2627, 1205))
         {
-            // A parallel request created today's quests first: forget ours and read theirs.
+            conflict = true;
+            // A parallel first request got there first (duplicate key), or SQL Server chose this one as the loser of a
+            // deadlock between them. Either way the other request is creating today's quests: forget ours and read theirs
+            // (the read waits for their commit). EF may wrap the SQL error, so look through the whole chain.
             db.ChangeTracker.Clear();
         }
 
-        return await LoadAsync(userId, today, ct);
+        return (await LoadAsync(userId, today, ct), conflict);
+    }
+
+    private static bool HasSqlError(Exception ex, params int[] numbers)
+    {
+        for (var e = ex; e is not null; e = e.InnerException!)
+            if (e is SqlException sql && numbers.Contains(sql.Number)) return true;
+        return false;
     }
 
     private async Task<List<DailyQuest>> LoadAsync(Guid userId, DateOnly today, CancellationToken ct)

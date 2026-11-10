@@ -28,11 +28,11 @@ type AuthCtx = {
   loading: boolean;
   signInWithEmail: (email: string, password: string) => Promise<AuthResult>;
   /** With email confirmation on, success means "check your inbox" (`needsConfirmation`), not signed in yet. */
-  signUpWithEmail: (email: string, password: string) => Promise<AuthResult>;
+  signUpWithEmail: (email: string, password: string, inviteCode?: string) => Promise<AuthResult>;
   /** Opens the link from the confirmation email; signs the player in. Resolves with an error message or null. */
   confirmEmail: (email: string, token: string) => Promise<string | null>;
   /** Leaves the page for Google. Resolves with an error message only if that is not possible. */
-  signInWithGoogle: () => Promise<string | null>;
+  signInWithGoogle: (inviteCode?: string) => Promise<string | null>;
   /** Used by /auth/callback after Google sends the player back with a token. */
   completeExternalLogin: (token: string) => Promise<string | null>;
   signOut: () => Promise<void>;
@@ -111,11 +111,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const signUpWithEmail = useCallback(
-    async (email: string, password: string): Promise<AuthResult> => {
+    async (email: string, password: string, inviteCode?: string): Promise<AuthResult> => {
       try {
         const result = await apiFetch<AuthResponse | ConfirmationRequired>("/api/auth/register", {
           method: "POST",
-          json: { email, password },
+          json: { email, password, inviteCode: inviteCode?.trim() || null },
         });
         if ("confirmationRequired" in result) return { error: null, needsConfirmation: true };
         finishSignIn(result);
@@ -144,8 +144,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [finishSignIn],
   );
 
-  const signInWithGoogle = useCallback(async () => {
-    const url = `${API_URL}/api/auth/google?returnUrl=${encodeURIComponent(window.location.origin)}`;
+  const signInWithGoogle = useCallback(async (inviteCode?: string) => {
+    const invite = inviteCode?.trim() ? `&inviteCode=${encodeURIComponent(inviteCode.trim())}` : "";
+    const url = `${API_URL}/api/auth/google?returnUrl=${encodeURIComponent(window.location.origin)}${invite}`;
     try {
       // Ask first without following the redirect: a redirect means Google is set up;
       // anything else is the server explaining why it is not.

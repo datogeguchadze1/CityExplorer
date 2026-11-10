@@ -22,7 +22,7 @@ public static class ProfileExtensions
             await db.SaveChangesAsync(ct);
             return profile;
         }
-        catch (DbUpdateException)
+        catch (Exception ex) when (ex is DbUpdateException || ex.InnerException is DbUpdateException) // EF may wrap it in a transient-failure error
         {
             // Another request created it first.
             db.Entry(profile).State = EntityState.Detached;

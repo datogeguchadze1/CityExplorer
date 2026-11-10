@@ -13,6 +13,7 @@ public class LanternDbContext(DbContextOptions<LanternDbContext> options)
     public DbSet<Place> Places => Set<Place>();
     public DbSet<DailyQuest> DailyQuests => Set<DailyQuest>();
     public DbSet<Submission> Submissions => Set<Submission>();
+    public DbSet<InviteCode> InviteCodes => Set<InviteCode>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -36,6 +37,15 @@ public class LanternDbContext(DbContextOptions<LanternDbContext> options)
             e.HasIndex(p => new { p.Source, p.OsmId }).IsUnique().HasFilter("[OsmId] IS NOT NULL");
             e.HasIndex(p => new { p.IsActive, p.Lat, p.Lng });
             e.HasIndex(p => new { p.CityId, p.IsActive });
+        });
+
+        builder.Entity<InviteCode>(e =>
+        {
+            e.ToTable("InviteCodes");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Code).HasMaxLength(16).IsRequired();
+            e.Property(x => x.Note).HasMaxLength(200);
+            e.HasIndex(x => x.Code).IsUnique();
         });
 
         builder.Entity<Submission>(e =>

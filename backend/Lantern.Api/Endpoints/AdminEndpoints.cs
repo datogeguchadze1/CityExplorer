@@ -21,6 +21,37 @@ public static class AdminEndpoints
         group.MapPut("/places/{id:guid}", UpdatePlace);
         group.MapDelete("/places/{id:guid}", DeactivatePlace);
         group.MapPost("/places/import-osm", ImportOsm);
+        group.MapGet("/invites", ListInvites);
+        group.MapPost("/invites", CreateInvites);
+        group.MapDelete("/invites/{id:guid}", DeactivateInvite);
+    }
+
+    private static InviteDto ToDto(InviteCode c) =>
+        new(c.Id, c.Code, c.MaxUses, c.UsedCount, c.Note, c.CreatedAt, c.ExpiresAt, c.IsActive);
+
+    private static async Task<IResult> ListInvites(LanternDbContext db, CancellationToken ct)
+    {
+        var items = await db.InviteCodes.AsNoTracking().OrderByDescending(c => c.CreatedAt).Take(500).ToListAsync(ct);
+        return Results.Ok(items.Select(ToDto).ToList());
+    }
+
+    private static async Task<IResult> CreateInvites(CreateInvitesRequest request, InviteService invites, CancellationToken ct)
+    {
+        if (request.Count is < 1 or > 50) return Results.Problem(statusCode: 400, title: "Create between 1 and 50 codes at a time.");
+        if (request.MaxUses is < 1 or > 1000) return Results.Problem(statusCode: 400, title: "A code can be used 1 to 1000 times.");
+        if (request.ExpiresInDays is < 1 or > 365) return Results.Problem(statusCode: 400, title: "Expiry must be 1 to 365 days.");
+        var note = (request.Note ?? "").Trim();
+        if (note.Length > 200) return Results.Problem(statusCode: 400, title: "The note is limited to 200 characters.");
+
+        var created = await invites.CreateAsync(request.Count, request.MaxUses, note, request.ExpiresInDays, ct);
+        return Results.Ok(created.Select(ToDto).ToList());
+    }
+
+    /// <summary>Switches a code off (it stays in the list so the history is not lost).</summary>
+    private static async Task<IResult> DeactivateInvite(Guid id, LanternDbContext db, CancellationToken ct)
+    {
+        var changed = await db.InviteCodes.Where(c => c.Id == id).ExecuteUpdateAsync(s => s.SetProperty(c => c.IsActive, false), ct);
+        return changed == 0 ? Results.NotFound() : Results.NoContent();
     }
 
     private static async Task<IResult> ListPlaces(

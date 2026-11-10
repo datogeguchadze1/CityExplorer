@@ -190,6 +190,19 @@ const dict = {
   },
   "auth.signingIn": { ka: "შენ შეგყავს ანგარიშში…", en: "Signing you in…" },
   "auth.guest": { ka: "გაგრძელება ანგარიშის გარეშე", en: "Continue without an account" },
+  "auth.invite": { ka: "მოსაწვევი კოდი", en: "Invite code" },
+  "auth.inviteHint": {
+    ka: "Lantern ჯერ მხოლოდ მოწვეულებისთვისაა. კოდი მოგცა იმან, ვინც გიწვევს.",
+    en: "Lantern is invite-only for now. Use the code the person who invited you gave you.",
+  },
+  "auth.inviteFirst": {
+    ka: "ჯერ შეიყვანე მოსაწვევი კოდი.",
+    en: "Enter your invite code first.",
+  },
+  "auth.inviteNeeded": {
+    ka: "Lantern ჯერ მხოლოდ მოწვეულებისთვისაა. აირჩიე „ანგარიშის შექმნა“ და შეიყვანე კოდი.",
+    en: "Lantern is invite-only for now. Choose Create account and enter your invite code first.",
+  },
   "auth.googleFailed": {
     ka: "Google-ით შესვლა ვერ დასრულდა. სცადე თავიდან.",
     en: "Google sign-in didn't finish. Please try again.",

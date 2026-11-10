@@ -61,6 +61,7 @@ builder.Services.AddScoped<RoleService>();
 // ---- game services ----
 builder.Services.TryAddSingleton(TimeProvider.System); // tests replace this to control "today"
 builder.Services.AddScoped<QuestService>();
+builder.Services.AddScoped<InviteService>();
 
 // ---- proof photos: storage, the check, and the service that ties them together ----
 builder.Services.AddOptions<VerificationOptions>().Bind(builder.Configuration.GetSection("Verification"));

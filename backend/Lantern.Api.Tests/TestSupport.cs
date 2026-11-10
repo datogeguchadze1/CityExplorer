@@ -37,10 +37,14 @@ public class LanternFactory : WebApplicationFactory<Program>
     /// </summary>
     public SettableClock Clock { get; } = new(DateTimeOffset.Parse("2026-11-10T08:00:00Z"));
 
+    /// <summary>Errors the API logged while handling requests (otherwise a failure only shows as a bare 500).</summary>
+    public ErrorLog ServerErrors { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.ConfigureTestServices(services =>
         {
+            services.AddSingleton<Microsoft.Extensions.Logging.ILoggerProvider>(new ErrorLogProvider(ServerErrors));
             services.RemoveAll<QuestService>();
             services.AddScoped(sp => new QuestService(sp.GetRequiredService<LanternDbContext>(), Clock));
             ConfigureMoreServices(services);
@@ -56,6 +60,7 @@ public class LanternFactory : WebApplicationFactory<Program>
                 ["Jwt:Key"] = TestJwtKey,
                 ["Cors:Origins:0"] = AllowedOrigin,
                 ["Cors:Origins:1"] = "http://localhost:3000",
+                ["Auth:RequireInviteCode"] = "false",
                 ["Auth:RequireConfirmedEmail"] = "false", // most tests just want an account; EmailTests turns it on
                 ["RateLimit:AuthPerMinute"] = "100000",
                 ["Authentication:Google:ClientId"] = "",
@@ -125,6 +130,29 @@ public class LanternFactory : WebApplicationFactory<Program>
     }
 
     public static string NewEmail() => $"user-{Guid.NewGuid():N}@lantern.test";
+}
+
+public sealed class ErrorLog
+{
+    private readonly System.Collections.Concurrent.ConcurrentQueue<string> _messages = new();
+    public void Add(string message) => _messages.Enqueue(message);
+    public override string ToString() => string.Join(" --- ", _messages.Take(3));
+}
+
+internal sealed class ErrorLogProvider(ErrorLog log) : Microsoft.Extensions.Logging.ILoggerProvider
+{
+    public Microsoft.Extensions.Logging.ILogger CreateLogger(string categoryName) => new Sink(log, categoryName);
+    public void Dispose() { }
+
+    private sealed class Sink(ErrorLog log, string category) : Microsoft.Extensions.Logging.ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel level) => level >= Microsoft.Extensions.Logging.LogLevel.Error;
+        public void Log<TState>(Microsoft.Extensions.Logging.LogLevel level, Microsoft.Extensions.Logging.EventId id, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            if (IsEnabled(level)) log.Add($"{category}: {formatter(state, exception)} {exception}");
+        }
+    }
 }
 
 /// <summary>A clock tests can set to any moment, forwards or backwards (unlike FakeTimeProvider, which only moves forward).</summary>

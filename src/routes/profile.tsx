@@ -197,6 +197,15 @@ function ProfilePage() {
             <span className="text-sm text-muted-foreground">Admin</span>
           </Link>
         )}
+        {isAdmin && (
+          <Link
+            to="/admin/invites"
+            className="flex h-[52px] w-full items-center justify-between px-3.5 text-[15px] font-medium"
+          >
+            Invite codes
+            <span className="text-sm text-muted-foreground">Admin</span>
+          </Link>
+        )}
       </div>
 
       <NicknameDialog open={nickOpen} onOpenChange={setNickOpen} />

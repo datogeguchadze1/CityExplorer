@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Lantern.Api.Data;
 using Lantern.Api.Data.Entities;
 using Lantern.Api.Dtos;
+using Lantern.Api.Services;
 using Lantern.Api.Services.Email;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
@@ -19,9 +20,21 @@ public static class AuthEndpoints
     /// <summary>On by default. Development turns it off until email sending is set up.</summary>
     private static bool RequireConfirmedEmail(IConfiguration config) => config.GetValue("Auth:RequireConfirmedEmail", true);
 
+    /// <summary>On by default: while the beta is closed, a new account needs an invite code. Development turns it off.</summary>
+    private static bool RequireInvite(IConfiguration config) => config.GetValue("Auth:RequireInviteCode", true);
+
+    private static IResult Options(IConfiguration config) => Results.Ok(new AuthOptionsResponse(RequireInvite(config)));
+
+    private static IResult InviteInvalid() =>
+        Results.Problem(
+            statusCode: 400,
+            title: "Lantern is invite-only for now. Enter a valid invite code.",
+            extensions: new Dictionary<string, object?> { ["code"] = "invite_invalid" });
+
     public static void MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/auth").WithTags("Auth");
+        group.MapGet("/options", Options);
         group.MapPost("/register", Register).RequireRateLimiting(AuthRateLimitPolicy);
         group.MapPost("/login", Login).RequireRateLimiting(AuthRateLimitPolicy);
         group.MapPost("/confirm-email", ConfirmEmail).RequireRateLimiting(AuthRateLimitPolicy);
@@ -42,6 +55,7 @@ public static class AuthEndpoints
         JwtTokenService tokens,
         RoleService roles,
         AccountMailer mailer,
+        InviteService invites,
         IConfiguration config)
     {
         var email = request.Email?.Trim();
@@ -50,10 +64,16 @@ public static class AuthEndpoints
         if (string.IsNullOrEmpty(request.Password))
             return Results.Problem(statusCode: 400, title: "Enter a password.");
 
+        var needsInvite = RequireInvite(config);
+        if (needsInvite && InviteService.Normalize(request.InviteCode) is null) return InviteInvalid();
+        // Spend the code first (atomically); it is given back below if the account cannot be created.
+        if (needsInvite && !await invites.TryRedeemAsync(request.InviteCode)) return InviteInvalid();
+
         var user = new AppUser { Id = Guid.NewGuid(), UserName = email, Email = email };
         var result = await users.CreateAsync(user, request.Password);
         if (!result.Succeeded)
         {
+            if (needsInvite) await invites.ReleaseAsync(request.InviteCode);
             if (result.Errors.Any(e => e.Code is "DuplicateUserName" or "DuplicateEmail"))
                 return Results.Problem(statusCode: 409, title: "An account with this email already exists.");
             return Results.Problem(
@@ -182,7 +202,7 @@ public static class AuthEndpoints
         return origin is not null && origins.Contains(origin, StringComparer.OrdinalIgnoreCase) ? origin : null;
     }
 
-    private static IResult GoogleStart(IConfiguration config, string? returnUrl)
+    private static IResult GoogleStart(IConfiguration config, string? returnUrl, string? inviteCode)
     {
         if (string.IsNullOrEmpty(config["Authentication:Google:ClientId"]))
             return Results.Problem(statusCode: 501, title: "Google sign-in is not set up on this server yet.");
@@ -196,6 +216,8 @@ public static class AuthEndpoints
         {
             RedirectUri = $"/api/auth/google/callback?returnUrl={Uri.EscapeDataString(origin)}",
         };
+        // A new Google account needs an invite just like an email one; carry the code through the round trip.
+        if (!string.IsNullOrWhiteSpace(inviteCode)) properties.Items["invite"] = inviteCode;
         return Results.Challenge(properties, [GoogleScheme]);
     }
 
@@ -206,7 +228,8 @@ public static class AuthEndpoints
         UserManager<AppUser> users,
         LanternDbContext db,
         JwtTokenService tokens,
-        RoleService roles)
+        RoleService roles,
+        InviteService invites)
     {
         var origin = ResolveReturnOrigin(config, returnUrl);
         if (origin is null)
@@ -220,9 +243,22 @@ public static class AuthEndpoints
         var user = await users.FindByEmailAsync(email);
         if (user is null)
         {
+            var needsInvite = RequireInvite(config);
+            string? invite = null;
+            external.Properties?.Items.TryGetValue("invite", out invite);
+            if (needsInvite && !await invites.TryRedeemAsync(invite))
+            {
+                await http.SignOutAsync(ExternalScheme);
+                return Results.Redirect($"{origin}/login#error=invite");
+            }
+
             user = new AppUser { Id = Guid.NewGuid(), UserName = email, Email = email, EmailConfirmed = true };
             var created = await users.CreateAsync(user);
-            if (!created.Succeeded) return Results.Redirect($"{origin}/login#error=google");
+            if (!created.Succeeded)
+            {
+                if (needsInvite) await invites.ReleaseAsync(invite);
+                return Results.Redirect($"{origin}/login#error=google");
+            }
             await db.GetOrCreateProfileAsync(user.Id);
         }
         else if (!user.EmailConfirmed)

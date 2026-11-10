@@ -1,9 +1,11 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ChevronLeft, MailCheck } from "lucide-react";
-import { apiFetch } from "@/lib/api";
+import { useQuery } from "@tanstack/react-query";
+import { apiFetch, type AuthOptions } from "@/lib/api";
 import { useAuth } from "@/state/auth";
 import { useI18n } from "@/i18n";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/login")({
   head: () => ({ meta: [{ title: "Sign in: Lantern" }] }),
@@ -20,7 +22,15 @@ function LoginPage() {
   const [mode, setMode] = useState<"in" | "up">("in");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [invite, setInvite] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // While the beta is closed, creating an account needs an invite code.
+  const options = useQuery({
+    queryKey: ["auth-options"],
+    queryFn: () => apiFetch<AuthOptions>("/api/auth/options"),
+    staleTime: 5 * 60_000,
+  });
+  const inviteRequired = options.data?.inviteRequired === true;
   // Set once the account exists but its email still has to be confirmed.
   const [pendingEmail, setPendingEmail] = useState<string | null>(null);
   const [resent, setResent] = useState(false);
@@ -29,6 +39,9 @@ function LoginPage() {
   useEffect(() => {
     if (window.location.hash === "#error=google") {
       setError(t("auth.googleFailed"));
+      window.history.replaceState(null, "", window.location.pathname);
+    } else if (window.location.hash === "#error=invite") {
+      setError(t("auth.inviteNeeded"));
       window.history.replaceState(null, "", window.location.pathname);
     }
   }, [t]);
@@ -39,7 +52,7 @@ function LoginPage() {
     const result =
       mode === "in"
         ? await signInWithEmail(email, password)
-        : await signUpWithEmail(email, password);
+        : await signUpWithEmail(email, password, invite);
     if (result.needsConfirmation) {
       setResent(false);
       return setPendingEmail(email);
@@ -115,7 +128,11 @@ function LoginPage() {
 
         <button
           type="button"
-          onClick={async () => setError(await signInWithGoogle())}
+          onClick={async () => {
+            if (mode === "up" && inviteRequired && !invite.trim())
+              return setError(t("auth.inviteFirst"));
+            setError(await signInWithGoogle(invite));
+          }}
           className="mt-8 flex h-[54px] items-center justify-center gap-3 rounded-2xl border border-border bg-card text-base font-semibold transition-colors hover:bg-secondary"
         >
           <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
@@ -165,6 +182,24 @@ function LoginPage() {
               className={field}
             />
           </div>
+          {mode === "up" && inviteRequired && (
+            <div>
+              <label htmlFor="invite" className="mb-1.5 block text-sm font-medium">
+                {t("auth.invite")}
+              </label>
+              <input
+                id="invite"
+                autoComplete="off"
+                autoCapitalize="characters"
+                placeholder="XXXX-XXXX"
+                value={invite}
+                onChange={(e) => setInvite(e.target.value)}
+                required
+                className={cn(field, "font-mono uppercase tracking-widest")}
+              />
+              <p className="mt-1.5 text-[13px] text-muted-foreground">{t("auth.inviteHint")}</p>
+            </div>
+          )}
           {mode === "in" && (
             <Link
               to="/forgot"

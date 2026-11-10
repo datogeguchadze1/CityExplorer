@@ -1,7 +1,14 @@
 namespace Lantern.Api.Dtos;
 
 // ---- auth ----
-public sealed record RegisterRequest(string? Email, string? Password);
+public sealed record RegisterRequest(string? Email, string? Password, string? InviteCode = null);
+
+/// <summary>What the sign-up screen needs to know before it shows its form.</summary>
+public sealed record AuthOptionsResponse(bool InviteRequired);
+
+// ---- admin: invite codes ----
+public sealed record CreateInvitesRequest(int Count, int MaxUses, string? Note, int? ExpiresInDays);
+public sealed record InviteDto(Guid Id, string Code, int MaxUses, int UsedCount, string Note, DateTime CreatedAt, DateTime? ExpiresAt, bool IsActive);
 public sealed record LoginRequest(string? Email, string? Password);
 public sealed record UserDto(Guid Id, string Email);
 public sealed record AuthResponse(string Token, UserDto User);

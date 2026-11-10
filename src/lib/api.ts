@@ -101,6 +101,19 @@ export async function apiFetch<T = void>(path: string, init: Init = {}): Promise
 
 export type AuthResponse = { token: string; user: { id: string; email: string } };
 
+export type AuthOptions = { inviteRequired: boolean };
+
+export type InviteDto = {
+  id: string;
+  code: string;
+  maxUses: number;
+  usedCount: number;
+  note: string;
+  createdAt: string;
+  expiresAt: string | null;
+  isActive: boolean;
+};
+
 /** What sign-up answers while the address still has to be confirmed by email (HTTP 202). */
 export type ConfirmationRequired = { confirmationRequired: true; email: string };
 
