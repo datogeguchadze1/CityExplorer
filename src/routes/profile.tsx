@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { Award, Flame, Lock, User } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
+import { InstallApp } from "@/components/InstallApp";
 import { NicknameDialog } from "@/components/NicknameDialog";
 import { badgeIcons } from "@/components/QuestSheet";
 import { Button } from "@/components/ui/button";
@@ -338,6 +339,8 @@ function ProfilePage() {
           </Link>
         )}
       </div>
+
+      <InstallApp />
 
       {user && <AccountData />}
 

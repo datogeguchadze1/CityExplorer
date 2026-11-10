@@ -258,6 +258,20 @@ const dict = {
   },
   "profile.nickname": { ka: "ზედმეტსახელი", en: "Nickname" },
   "profile.nickNotSet": { ka: "არ არის არჩეული", en: "Not set" },
+  "app.get": { ka: "აპლიკაციის დაყენება", en: "Get the app" },
+  "app.getBody": {
+    ka: "დააყენე Lantern ტელეფონზე: ხატულა მთავარ ეკრანზე, სრულ ეკრანზე გაიხსნება და უფრო სწრაფად ჩაირთვება.",
+    en: "Put Lantern on your phone: an icon on the home screen, full screen, and it opens faster.",
+  },
+  "app.install": { ka: "დაყენება", en: "Install the app" },
+  "app.iosSteps": {
+    ka: "iPhone-ზე: გახსენი ეს გვერდი Safari-ში, დააჭირე გაზიარების ღილაკს (კვადრატი ისრით) და აირჩიე „მთავარ ეკრანზე დამატება“.",
+    en: "On iPhone: open this page in Safari, tap the Share button (the square with an arrow), then choose “Add to Home Screen”.",
+  },
+  "app.otherSteps": {
+    ka: "ბრაუზერის მენიუში აირჩიე „აპლიკაციის დაყენება“ ან „მთავარ ეკრანზე დამატება“.",
+    en: "In your browser's menu choose “Install app” or “Add to Home screen”.",
+  },
   "exp.intro": {
     ka: "უფასო საფეხმავლო მარშრუტები თბილისში, რეალური ადგილებით.",
     en: "Free walking tours through Tbilisi, made of real places.",

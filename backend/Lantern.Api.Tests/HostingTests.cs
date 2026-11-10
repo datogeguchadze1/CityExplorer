@@ -18,6 +18,10 @@ public class WebsiteFactory : LanternFactory
     {
         Directory.CreateDirectory(Path.Combine(_site, "assets"));
         File.WriteAllText(Path.Combine(_site, "_shell.html"), "<!doctype html><html><body><div id=\"app\">SHELL</div></body></html>");
+        File.WriteAllText(Path.Combine(_site, "manifest.webmanifest"), "{ \"name\": \"Lantern\", \"display\": \"standalone\" }");
+        File.WriteAllText(Path.Combine(_site, "sw.js"), "self.addEventListener('fetch', () => {});");
+        Directory.CreateDirectory(Path.Combine(_site, "icons"));
+        File.WriteAllBytes(Path.Combine(_site, "icons", "icon-192.png"), [0x89, 0x50, 0x4E, 0x47]);
         File.WriteAllText(Path.Combine(_site, "favicon.svg"), "<svg xmlns=\"http://www.w3.org/2000/svg\"/>");
         File.WriteAllText(Path.Combine(_site, "assets", "app-abc123.js"), "console.log('hello world, this is a fairly long script body to compress ' + 'x'.repeat(2000));");
         base.ConfigureWebHost(builder);
@@ -57,6 +61,28 @@ public class WebsiteTests(WebsiteFactory factory) : IClassFixture<WebsiteFactory
         Assert.Contains("max-age=31536000", asset.Headers.CacheControl!.ToString());
         Assert.Equal(HttpStatusCode.OK, icon.StatusCode);
         Assert.Contains("no-cache", icon.Headers.CacheControl!.ToString());
+    }
+
+    [Fact]
+    public async Task The_app_manifest_and_icons_are_served_with_the_right_types()
+    {
+        var manifest = await factory.NewClient().GetAsync("/manifest.webmanifest");
+        var icon = await factory.NewClient().GetAsync("/icons/icon-192.png");
+
+        Assert.Equal(HttpStatusCode.OK, manifest.StatusCode);
+        Assert.Equal("application/manifest+json", manifest.Content.Headers.ContentType!.MediaType);
+        Assert.Equal(HttpStatusCode.OK, icon.StatusCode);
+        Assert.Equal("image/png", icon.Content.Headers.ContentType!.MediaType);
+    }
+
+    [Fact]
+    public async Task The_service_worker_is_never_cached_so_a_new_version_reaches_phones_quickly()
+    {
+        var response = await factory.NewClient().GetAsync("/sw.js");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("javascript", response.Content.Headers.ContentType!.MediaType);
+        Assert.Contains("no-cache", response.Headers.CacheControl!.ToString());
     }
 
     [Fact]
