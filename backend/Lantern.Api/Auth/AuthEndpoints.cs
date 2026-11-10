@@ -23,14 +23,15 @@ public static class AuthEndpoints
         group.MapGet("/google/callback", GoogleCallback);
     }
 
-    private static AuthResponse ToAuthResponse(AppUser user, JwtTokenService tokens) =>
-        new(tokens.CreateToken(user), new UserDto(user.Id, user.Email ?? ""));
+    private static async Task<AuthResponse> ToAuthResponseAsync(AppUser user, JwtTokenService tokens, RoleService roles) =>
+        new(tokens.CreateToken(user, await roles.GetRolesAsync(user)), new UserDto(user.Id, user.Email ?? ""));
 
     private static async Task<IResult> Register(
         RegisterRequest request,
         UserManager<AppUser> users,
         LanternDbContext db,
-        JwtTokenService tokens)
+        JwtTokenService tokens,
+        RoleService roles)
     {
         var email = request.Email?.Trim();
         if (string.IsNullOrEmpty(email) || !MailAddress.TryCreate(email, out _))
@@ -51,13 +52,14 @@ public static class AuthEndpoints
         }
 
         await db.GetOrCreateProfileAsync(user.Id);
-        return Results.Ok(ToAuthResponse(user, tokens));
+        return Results.Ok(await ToAuthResponseAsync(user, tokens, roles));
     }
 
     private static async Task<IResult> Login(
         LoginRequest request,
         UserManager<AppUser> users,
-        JwtTokenService tokens)
+        JwtTokenService tokens,
+        RoleService roles)
     {
         // Same answer for "no such user" and "wrong password" so the API does not reveal which emails exist.
         var invalid = Results.Problem(statusCode: 401, title: "Wrong email or password.");
@@ -78,7 +80,7 @@ public static class AuthEndpoints
         }
 
         await users.ResetAccessFailedCountAsync(user);
-        return Results.Ok(ToAuthResponse(user, tokens));
+        return Results.Ok(await ToAuthResponseAsync(user, tokens, roles));
     }
 
     private static string[] AllowedOrigins(IConfiguration config) =>
@@ -115,7 +117,8 @@ public static class AuthEndpoints
         string? returnUrl,
         UserManager<AppUser> users,
         LanternDbContext db,
-        JwtTokenService tokens)
+        JwtTokenService tokens,
+        RoleService roles)
     {
         var origin = ResolveReturnOrigin(config, returnUrl);
         if (origin is null)
@@ -146,6 +149,6 @@ public static class AuthEndpoints
 
         await http.SignOutAsync(ExternalScheme);
         // The token travels in the URL fragment, which browsers never send to servers or put in logs.
-        return Results.Redirect($"{origin}/auth/callback#token={tokens.CreateToken(user)}");
+        return Results.Redirect($"{origin}/auth/callback#token={tokens.CreateToken(user, await roles.GetRolesAsync(user))}");
     }
 }

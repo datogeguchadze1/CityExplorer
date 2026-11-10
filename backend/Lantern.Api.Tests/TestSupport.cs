@@ -1,11 +1,16 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Lantern.Api.Data;
+using Lantern.Api.Data.Entities;
+using Lantern.Api.Services;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Time.Testing;
 
 namespace Lantern.Api.Tests;
 
@@ -23,8 +28,24 @@ public class LanternFactory : WebApplicationFactory<Program>
     /// <summary>Extra configuration for a particular fixture (for example Google credentials).</summary>
     protected virtual Dictionary<string, string?> ExtraSettings() => new();
 
+    /// <summary>Extra services for a particular fixture (for example a fake OpenStreetMap server).</summary>
+    protected virtual void ConfigureMoreServices(IServiceCollection services) { }
+
+    /// <summary>
+    /// What "now" is for the quest logic only (the Georgian date). Starts at a fixed morning in Tbilisi and can be
+    /// advanced by tests. Login tokens keep using the real clock.
+    /// </summary>
+    public SettableClock Clock { get; } = new(DateTimeOffset.Parse("2026-11-10T08:00:00Z"));
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<QuestService>();
+            services.AddScoped(sp => new QuestService(sp.GetRequiredService<LanternDbContext>(), Clock));
+            ConfigureMoreServices(services);
+        });
+
         builder.ConfigureAppConfiguration((_, config) =>
         {
             var settings = new Dictionary<string, string?>
@@ -78,7 +99,26 @@ public class LanternFactory : WebApplicationFactory<Program>
         return new TestPlayer(email, password, body.Token, NewClient(body.Token));
     }
 
+    /// <summary>Runs code against the test database (for setting up places and checking what was stored).</summary>
+    public async Task<T> WithDbAsync<T>(Func<LanternDbContext, Task<T>> action)
+    {
+        using var scope = Services.CreateScope();
+        return await action(scope.ServiceProvider.GetRequiredService<LanternDbContext>());
+    }
+
+    public Task WithDbAsync(Func<LanternDbContext, Task> action) =>
+        WithDbAsync<int>(async db => { await action(db); return 0; });
+
     public static string NewEmail() => $"user-{Guid.NewGuid():N}@lantern.test";
+}
+
+/// <summary>A clock tests can set to any moment, forwards or backwards (unlike FakeTimeProvider, which only moves forward).</summary>
+public sealed class SettableClock(DateTimeOffset start) : TimeProvider
+{
+    private DateTimeOffset _now = start;
+    public void SetUtcNow(DateTimeOffset value) => _now = value;
+    public void Advance(TimeSpan by) => _now += by;
+    public override DateTimeOffset GetUtcNow() => _now;
 }
 
 public sealed record TestPlayer(string Email, string Password, string Token, HttpClient Client);
@@ -97,7 +137,8 @@ public sealed record MeBody(
     List<int> Days,
     bool Onboarded,
     List<string> Unlocked,
-    List<string> Completed);
+    List<string> Completed,
+    bool IsAdmin);
 
 public sealed record LeaderboardRow(string Nickname, string CityId, int Points, int Streak);
 

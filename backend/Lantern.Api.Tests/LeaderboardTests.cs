@@ -15,7 +15,8 @@ public class LeaderboardFixture : LanternFactory, IAsyncLifetime
         await SeedAsync(null, points: 50, city: "tbilisi");      // no nickname: hidden
     }
 
-    public Task DisposeAsync() => Task.CompletedTask;
+    // Explicit, so it does not hide WebApplicationFactory.DisposeAsync (which still cleans up the database).
+    Task IAsyncLifetime.DisposeAsync() => Task.CompletedTask;
 
     private async Task SeedAsync(string? nickname, int points, string city)
     {

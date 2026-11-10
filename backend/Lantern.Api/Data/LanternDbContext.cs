@@ -10,10 +10,44 @@ public class LanternDbContext(DbContextOptions<LanternDbContext> options)
 {
     public DbSet<PlayerProfile> Profiles => Set<PlayerProfile>();
     public DbSet<Completion> Completions => Set<Completion>();
+    public DbSet<Place> Places => Set<Place>();
+    public DbSet<DailyQuest> DailyQuests => Set<DailyQuest>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+
+        builder.Entity<Place>(e =>
+        {
+            e.ToTable("Places");
+            e.HasKey(p => p.Id);
+            e.Property(p => p.CityId).HasMaxLength(32).IsRequired();
+            e.Property(p => p.Source).HasConversion<string>().HasMaxLength(16);
+            e.Property(p => p.OsmId).HasMaxLength(32);
+            e.Property(p => p.TitleKa).HasMaxLength(200);
+            e.Property(p => p.TitleEn).HasMaxLength(200);
+            e.Property(p => p.DescriptionKa).HasMaxLength(1000);
+            e.Property(p => p.DescriptionEn).HasMaxLength(1000);
+            e.Property(p => p.HintKa).HasMaxLength(400);
+            e.Property(p => p.HintEn).HasMaxLength(400);
+            e.Property(p => p.Category).HasMaxLength(32).IsRequired();
+            // An OpenStreetMap element is imported once; curated places have no OsmId.
+            e.HasIndex(p => new { p.Source, p.OsmId }).IsUnique().HasFilter("[OsmId] IS NOT NULL");
+            e.HasIndex(p => new { p.IsActive, p.Lat, p.Lng });
+            e.HasIndex(p => new { p.CityId, p.IsActive });
+        });
+
+        builder.Entity<DailyQuest>(e =>
+        {
+            e.ToTable("DailyQuests");
+            e.HasKey(q => q.Id);
+            e.Property(q => q.Difficulty).HasConversion<string>().HasMaxLength(16);
+            e.Property(q => q.Status).HasConversion<string>().HasMaxLength(16);
+            // One quest per difficulty per player per day: this is what freezes the day's quests.
+            e.HasIndex(q => new { q.UserId, q.LocalDate, q.Difficulty }).IsUnique();
+            e.HasOne(q => q.Place).WithMany().HasForeignKey(q => q.PlaceId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<AppUser>().WithMany().HasForeignKey(q => q.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
 
         builder.Entity<PlayerProfile>(e =>
         {

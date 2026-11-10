@@ -3,10 +3,14 @@ using Lantern.Api.Auth;
 using Lantern.Api.Data;
 using Lantern.Api.Data.Entities;
 using Lantern.Api.Endpoints;
+using Lantern.Api.Services;
 using Microsoft.AspNetCore.Authentication.Google;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Cors.Infrastructure;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -35,7 +39,19 @@ builder.Services
         options.Lockout.MaxFailedAccessAttempts = 5;
         options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
     })
+    .AddRoles<IdentityRole<Guid>>()
     .AddEntityFrameworkStores<LanternDbContext>();
+
+builder.Services.AddScoped<RoleService>();
+
+// ---- game services ----
+builder.Services.TryAddSingleton(TimeProvider.System); // tests replace this to control "today"
+builder.Services.AddScoped<QuestService>();
+builder.Services.AddHttpClient<OsmImporter>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(120);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("LanternApp/1.0 (place import)"); // Overpass asks for a real User-Agent
+});
 
 // ---- JWT ----
 builder.Services.AddOptions<JwtOptions>()
@@ -90,6 +106,8 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.Value.Key)),
             ValidateLifetime = true,
             ClockSkew = TimeSpan.FromMinutes(1),
+            NameClaimType = "sub",
+            RoleClaimType = JwtTokenService.RoleClaim, // makes RequireRole("Admin") and IsInRole work
         };
     });
 
@@ -103,7 +121,8 @@ builder.Services.AddOptions<GoogleOptions>(AuthEndpoints.GoogleScheme)
         options.ClientSecret = clientSecret;
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorizationBuilder()
+    .AddPolicy(Policies.Admin, policy => policy.RequireRole(Roles.Admin));
 
 // ---- CORS: the browser app calls this API from another origin ----
 builder.Services.AddCors();
@@ -122,7 +141,14 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
     scope.ServiceProvider.GetRequiredService<LanternDbContext>().Database.Migrate();
 }
 
-app.UseExceptionHandler();
+// Unexpected errors become a clean 500 (ProblemDetails), but a request the client got wrong
+// (bad number in the query string, malformed JSON) stays a 400.
+app.UseExceptionHandler(new ExceptionHandlerOptions
+{
+    StatusCodeSelector = exception => exception is BadHttpRequestException bad
+        ? bad.StatusCode
+        : StatusCodes.Status500InternalServerError,
+});
 if (app.Environment.IsDevelopment()) app.MapOpenApi();
 
 app.UseCors();
@@ -131,6 +157,8 @@ app.UseAuthorization();
 
 app.MapAuthEndpoints();
 app.MapMeEndpoints();
+app.MapQuestEndpoints();
+app.MapAdminEndpoints();
 app.MapLeaderboardEndpoints();
 
 app.Run();

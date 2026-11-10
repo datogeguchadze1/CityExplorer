@@ -61,6 +61,18 @@ public class AuthTests(LanternFactory factory) : IClassFixture<LanternFactory>
         Assert.Equal(HttpStatusCode.Unauthorized, unknown.StatusCode);
     }
 
+    [Theory]
+    [InlineData("{ this is not json")]
+    [InlineData("")]
+    public async Task A_malformed_request_body_is_a_400_not_a_500(string body)
+    {
+        var content = new StringContent(body, Encoding.UTF8, "application/json");
+
+        var response = await factory.NewClient().PostAsync("/api/auth/login", content);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     [Fact]
     public async Task Login_email_is_case_insensitive()
     {

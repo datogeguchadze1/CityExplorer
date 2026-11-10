@@ -36,7 +36,8 @@ public static class MeEndpoints
 
         return Results.Ok(new MeResponse(
             userId, account.Email ?? "", profile.Nickname, profile.CityId, profile.Points, profile.Streak,
-            profile.Km, profile.Days, profile.Onboarded, profile.Unlocked, completed));
+            profile.Km, profile.Days, profile.Onboarded, profile.Unlocked, completed,
+            principal.IsInRole(Roles.Admin)));
     }
 
     private static async Task<IResult> PutProgress(
@@ -129,6 +130,21 @@ public static class MeEndpoints
         catch (DbUpdateException ex) when (IsUniqueViolation(ex))
         {
             // Two requests raced to record the same quest; the quest is recorded either way.
+        }
+
+        // Today's quests are identified by their id; mark the player's own matching ones as done.
+        var questIds = wanted
+            .Select(w => Guid.TryParse(w.QuestId, out var parsed) ? parsed : (Guid?)null)
+            .OfType<Guid>()
+            .ToList();
+        if (questIds.Count > 0)
+        {
+            var now = DateTime.UtcNow;
+            await db.DailyQuests
+                .Where(q => q.UserId == userId && questIds.Contains(q.Id) && q.Status == QuestStatus.Open)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(q => q.Status, QuestStatus.Completed)
+                    .SetProperty(q => q.CompletedAt, now), ct);
         }
         return Results.NoContent();
     }
