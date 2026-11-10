@@ -6,9 +6,11 @@
  * it is missing (after a reload) or has expired.
  */
 
+// VITE_API_URL set to "" (the production build) means the API is on the same address as the website.
+// Not set at all (a plain `npm run dev` without a .env) falls back to the local API.
+const configuredApiUrl = import.meta.env["VITE_API_URL"] as string | undefined;
 export const API_URL: string =
-  (import.meta.env["VITE_API_URL"] as string | undefined)?.replace(/\/+$/, "") ||
-  "http://localhost:5080";
+  configuredApiUrl === undefined ? "http://localhost:5080" : configuredApiUrl.replace(/\/+$/, "");
 
 // ---- access token (memory only) ----
 

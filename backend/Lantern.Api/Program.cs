@@ -1,4 +1,7 @@
 using System.Text;
+using Azure.Identity;
+using Azure.Monitor.OpenTelemetry.AspNetCore;
+using Azure.Storage.Blobs;
 using Lantern.Api.Auth;
 using Lantern.Api.Data;
 using Lantern.Api.Data.Entities;
@@ -10,6 +13,9 @@ using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Cors.Infrastructure;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -24,6 +30,30 @@ var builder = WebApplication.CreateBuilder(args);
 // configuration supplied later (user secrets, environment, test overrides) is always honoured.
 
 builder.Services.AddOpenApi();
+
+// ---- running behind Azure's front end: honour its X-Forwarded-* headers (real client IP, https) ----
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    // Azure App Service is the only thing in front of the app; its address is not fixed, so trust the first hop.
+    options.ForwardLimit = builder.Configuration.GetValue("Hosting:ForwardLimit", 1);
+    options.KnownIPNetworks.Clear();
+    options.KnownProxies.Clear();
+});
+
+// Only compress the static website files: never the JSON API (compressing secrets next to attacker-chosen text invites BREACH).
+builder.Services.AddResponseCompression(options =>
+{
+    options.EnableForHttps = true;
+    options.MimeTypes = ["text/html", "text/css", "text/javascript", "application/javascript", "image/svg+xml", "application/manifest+json"];
+});
+
+// ---- the keys behind email links live in the database (so links work after a restart / on a second server) ----
+builder.Services.AddDataProtection().SetApplicationName("Lantern").PersistKeysToDbContext<LanternDbContext>();
+
+// ---- logs and metrics in Azure Application Insights, when its connection string is set ----
+if (!string.IsNullOrWhiteSpace(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
+    builder.Services.AddOpenTelemetry().UseAzureMonitor();
 builder.Services.AddProblemDetails();
 
 // ---- database ----
@@ -72,7 +102,20 @@ builder.Services.AddHostedService<RetentionWorker>();
 
 // ---- proof photos: storage, the check, and the service that ties them together ----
 builder.Services.AddOptions<VerificationOptions>().Bind(builder.Configuration.GetSection("Verification"));
-builder.Services.AddSingleton<IPhotoStore, LocalDiskPhotoStore>();
+builder.Services.AddSingleton<IPhotoStore>(sp =>
+{
+    var config = sp.GetRequiredService<IConfiguration>();
+    if (!string.Equals(config["Storage:Provider"], "AzureBlob", StringComparison.OrdinalIgnoreCase))
+        return ActivatorUtilities.CreateInstance<LocalDiskPhotoStore>(sp); // development: a folder on disk
+
+    var blob = config.GetSection("Storage:Blob");
+    var service = !string.IsNullOrWhiteSpace(blob["ConnectionString"])
+        ? new BlobServiceClient(blob["ConnectionString"])
+        : new BlobServiceClient(
+            new Uri($"https://{blob["Account"] ?? throw new InvalidOperationException("Storage:Blob:Account is not set.")}.blob.core.windows.net"),
+            new DefaultAzureCredential()); // the app's managed identity
+    return new AzureBlobPhotoStore(service.GetBlobContainerClient(blob["Container"] ?? "photos"));
+});
 builder.Services.AddSingleton<IPhotoVerifier>(sp =>
 {
     var key = sp.GetRequiredService<IConfiguration>()["Anthropic:ApiKey"];
@@ -207,6 +250,37 @@ if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 
 // Unexpected errors become a clean 500 (ProblemDetails), but a request the client got wrong
 // (bad number in the query string, malformed JSON) stays a 400.
+app.UseForwardedHeaders();
+if (!app.Environment.IsDevelopment()) app.UseHsts();
+app.Use(async (context, next) =>
+{
+    var headers = context.Response.Headers;
+    headers["X-Content-Type-Options"] = "nosniff";
+    headers["X-Frame-Options"] = "DENY";
+    headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
+    headers["Permissions-Policy"] = "camera=(self), geolocation=(self), microphone=()";
+    await next();
+});
+app.UseResponseCompression();
+
+// The website (built by "npm run build", copied into wwwroot at deploy time) is served by the same app as the API,
+// so the browser sees one address: no cross-site cookies, no CORS.
+var webRoot = app.Environment.WebRootPath;
+var shell = webRoot is null ? null : Path.Combine(webRoot, "_shell.html");
+var servesWebsite = shell is not null && File.Exists(shell);
+if (servesWebsite)
+{
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        OnPrepareResponse = context =>
+        {
+            // File names under /assets contain a hash of their content, so they can be cached for a year.
+            context.Context.Response.Headers.CacheControl =
+                context.Context.Request.Path.StartsWithSegments("/assets") ? "public, max-age=31536000, immutable" : "no-cache";
+        },
+    });
+}
+
 app.UseExceptionHandler(new ExceptionHandlerOptions
 {
     StatusCodeSelector = exception => exception is BadHttpRequestException bad
@@ -220,6 +294,12 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
 
+app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
+app.MapGet("/health/ready", async (LanternDbContext db, CancellationToken ct) =>
+    await db.Database.CanConnectAsync(ct)
+        ? Results.Ok(new { status = "ready" })
+        : Results.Problem(statusCode: 503, title: "The database is not reachable.")).AllowAnonymous();
+
 app.MapAuthEndpoints();
 app.MapMeEndpoints();
 app.MapQuestEndpoints();
@@ -227,6 +307,27 @@ app.MapSubmissionEndpoints();
 app.MapAdminEndpoints();
 app.MapLeaderboardEndpoints();
 app.MapTourEndpoints();
+
+// An unknown API address is a 404, never the website.
+app.Map("/api/{**rest}", () => Results.NotFound()).AllowAnonymous();
+
+if (servesWebsite)
+{
+    // Any other address is a page of the single-page app (a deep link such as /tour/old-tbilisi, or a reload): hand back the shell.
+    app.MapFallback(async context =>
+    {
+        // Pages have no file extension. A request for a missing file (an old script after a deploy, a typo) must fail, not get HTML.
+        if ((!HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method))
+            || Path.HasExtension(context.Request.Path.Value))
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            return;
+        }
+        context.Response.Headers.CacheControl = "no-cache";
+        context.Response.ContentType = "text/html; charset=utf-8";
+        await context.Response.SendFileAsync(shell!);
+    }).AllowAnonymous();
+}
 
 app.Run();
 

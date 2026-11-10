@@ -1,16 +1,13 @@
 using Lantern.Api.Services;
 using Lantern.Api.Services.Photos;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.Formats.Jpeg;
-using SixLabors.ImageSharp.Metadata.Profiles.Exif;
-using SixLabors.ImageSharp.PixelFormats;
+using SkiaSharp;
 
 namespace Lantern.Api.Tests;
 
 /// <summary>Test pictures: blocky random patterns, so different seeds are clearly different photos.</summary>
 public static class TestImages
 {
-    public static byte[] Jpeg(int seed, int width = 360, int height = 320, bool withGps = false)
+    public static byte[] Jpeg(int seed, int width = 360, int height = 320, bool withGps = false, int? orientation = null)
     {
         var random = new Random(seed);
         var cells = new byte[9, 8];
@@ -18,24 +15,48 @@ public static class TestImages
             for (var y = 0; y < 8; y++)
                 cells[x, y] = (byte)random.Next(20, 235);
 
-        using var image = new Image<Rgb24>(width, height);
-        for (var y = 0; y < height; y++)
-            for (var x = 0; x < width; x++)
-            {
-                var v = cells[x * 9 / width, y * 8 / height];
-                image[x, y] = new Rgb24(v, v, v);
-            }
-
-        if (withGps)
+        using var bitmap = new SKBitmap(width, height);
+        using (var canvas = new SKCanvas(bitmap))
+        using (var paint = new SKPaint())
         {
-            image.Metadata.ExifProfile = new ExifProfile();
-            image.Metadata.ExifProfile.SetValue(ExifTag.Make, "SecretPhoneMaker");
-            image.Metadata.ExifProfile.SetValue(ExifTag.GPSLatitudeRef, "N");
+            for (var y = 0; y < 8; y++)
+                for (var x = 0; x < 9; x++)
+                {
+                    paint.Color = new SKColor(cells[x, y], cells[x, y], cells[x, y]);
+                    canvas.DrawRect(SKRect.Create(x * width / 9f, y * height / 8f, width / 9f + 1, height / 8f + 1), paint);
+                }
         }
 
-        using var buffer = new MemoryStream();
-        image.Save(buffer, new JpegEncoder { Quality = 90 });
-        return buffer.ToArray();
+        using var image = SKImage.FromBitmap(bitmap);
+        using var encoded = image.Encode(SKEncodedImageFormat.Jpeg, 90);
+        var jpeg = encoded.ToArray();
+        return withGps || orientation is not null ? WithExif(jpeg, withGps ? "SecretPhoneMaker" : null, orientation) : jpeg;
+    }
+
+    /// <summary>Inserts an EXIF block (the phone's make and/or the "rotate me" orientation note) right after the JPEG start marker.</summary>
+    public static byte[] WithExif(byte[] jpeg, string? make, int? orientation)
+    {
+        var makeBytes = make is null ? [] : System.Text.Encoding.ASCII.GetBytes(make + "\0");
+        var entries = (make is null ? 0 : 1) + (orientation is null ? 0 : 1);
+        using var tiff = new MemoryStream();
+        void U16(int v) { tiff.WriteByte((byte)(v & 0xFF)); tiff.WriteByte((byte)(v >> 8)); }
+        void U32(int v) { U16(v & 0xFFFF); U16(v >> 16); }
+
+        tiff.Write("II"u8); U16(42); U32(8);              // little-endian TIFF header, first directory at offset 8
+        U16(entries);
+        var dataStart = 8 + 2 + entries * 12 + 4;
+        if (make is not null) { U16(0x010F); U16(2); U32(makeBytes.Length); U32(dataStart); }   // Make (text, stored after the directory)
+        if (orientation is not null) { U16(0x0112); U16(3); U32(1); U16(orientation.Value); U16(0); } // Orientation (one short value)
+        U32(0);                                           // no next directory
+        tiff.Write(makeBytes);
+
+        var exif = new List<byte>("Exif\0\0"u8.ToArray());
+        exif.AddRange(tiff.ToArray());
+        var length = exif.Count + 2;
+        var result = new List<byte> { 0xFF, 0xD8, 0xFF, 0xE1, (byte)(length >> 8), (byte)(length & 0xFF) };
+        result.AddRange(exif);
+        result.AddRange(jpeg.Skip(2)); // everything after the original start marker
+        return result.ToArray();
     }
 }
 
@@ -63,13 +84,64 @@ public class PhotoProcessorTests
     public async Task Metadata_such_as_the_phone_model_and_GPS_is_stripped()
     {
         var original = TestImages.Jpeg(2, withGps: true);
-        Assert.NotNull(Image.Load(original).Metadata.ExifProfile); // sanity: the test image really has EXIF
+        Assert.Contains("SecretPhoneMaker", System.Text.Encoding.ASCII.GetString(original)); // sanity: the test image really has EXIF
 
         var processed = await PhotoProcessor.ProcessAsync(new MemoryStream(original));
 
-        using var result = Image.Load(processed.Jpeg);
-        Assert.True(result.Metadata.ExifProfile is null || result.Metadata.ExifProfile.Values.Count == 0);
         Assert.DoesNotContain("SecretPhoneMaker", System.Text.Encoding.ASCII.GetString(processed.Jpeg));
+        Assert.DoesNotContain("Exif", System.Text.Encoding.ASCII.GetString(processed.Jpeg));
+    }
+
+    [Theory]
+    [InlineData(1, 400, 200)]   // as stored
+    [InlineData(3, 400, 200)]   // upside down: same size
+    [InlineData(6, 200, 400)]   // a phone held upright: stored sideways with a "rotate 90 degrees" note
+    [InlineData(8, 200, 400)]
+    public async Task The_orientation_note_from_the_camera_is_applied(int orientation, int expectedWidth, int expectedHeight)
+    {
+        var sideways = TestImages.Jpeg(7, 400, 200, orientation: orientation);
+
+        var processed = await PhotoProcessor.ProcessAsync(new MemoryStream(sideways));
+
+        Assert.Equal(expectedWidth, processed.Width);
+        Assert.Equal(expectedHeight, processed.Height);
+    }
+
+    [Fact]
+    public async Task A_sideways_photo_and_its_upright_version_are_recognised_as_the_same_picture()
+    {
+        var upright = await PhotoProcessor.ProcessAsync(new MemoryStream(TestImages.Jpeg(21, 400, 200)));
+        // Same pixels, but stored the way a phone does it: rotated, with a note.
+        using var bitmap = SkiaSharp.SKBitmap.Decode(TestImages.Jpeg(21, 400, 200));
+        using var rotated = new SkiaSharp.SKBitmap(200, 400);
+        using (var canvas = new SkiaSharp.SKCanvas(rotated))
+        {
+            canvas.Translate(0, 400);
+            canvas.RotateDegrees(-90); // undoes a 90-degree clockwise turn
+            canvas.DrawBitmap(bitmap, 0, 0);
+        }
+        using var image = SkiaSharp.SKImage.FromBitmap(rotated);
+        var stored = TestImages.WithExif(image.Encode(SkiaSharp.SKEncodedImageFormat.Jpeg, 90).ToArray(), null, 6);
+
+        var fromPhone = await PhotoProcessor.ProcessAsync(new MemoryStream(stored));
+
+        Assert.Equal((upright.Width, upright.Height), (fromPhone.Width, fromPhone.Height));
+        Assert.True(PerceptualHash.Distance(upright.PHash, fromPhone.PHash) <= SubmissionService.SamePictureBits + 4);
+    }
+
+    [Fact]
+    public async Task A_picture_with_transparency_is_flattened_onto_white()
+    {
+        using var bitmap = new SkiaSharp.SKBitmap(new SkiaSharp.SKImageInfo(64, 64, SkiaSharp.SKColorType.Rgba8888, SkiaSharp.SKAlphaType.Premul));
+        bitmap.Erase(SkiaSharp.SKColors.Transparent);
+        using var image = SkiaSharp.SKImage.FromBitmap(bitmap);
+        var png = image.Encode(SkiaSharp.SKEncodedImageFormat.Png, 100).ToArray();
+
+        var processed = await PhotoProcessor.ProcessAsync(new MemoryStream(png));
+
+        using var result = SkiaSharp.SKBitmap.Decode(processed.Jpeg);
+        var pixel = result.GetPixel(32, 32);
+        Assert.True(pixel.Red > 240 && pixel.Green > 240 && pixel.Blue > 240);
     }
 
     [Fact]

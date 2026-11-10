@@ -483,3 +483,6 @@ $RECYCLE.BIN/
 
 # Proof photos stored by the API in development (private user data)
 **/App_Data/
+
+# The built website, copied in by scripts/build-web.mjs at build time
+**/wwwroot/

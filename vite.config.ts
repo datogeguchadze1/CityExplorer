@@ -12,7 +12,8 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       tsConfigPaths(),
-      tanstackStart({ server: { entry: "server" } }),
+      // SPA_BUILD=1 builds the static single-page app the API serves in production (and the phone app wraps later).
+      tanstackStart({ server: { entry: "server" }, ...(process.env["SPA_BUILD"] ? { spa: { enabled: true } } : {}) }),
       viteReact(),
       tailwindcss(),
       nitro(),

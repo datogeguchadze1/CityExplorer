@@ -79,7 +79,7 @@ public static class AuthEndpoints
     private static bool OriginAllowed(HttpContext http, IConfiguration config)
     {
         var origin = http.Request.Headers.Origin.ToString();
-        return string.IsNullOrEmpty(origin) || AllowedOrigins(config).Contains(origin.TrimEnd('/'), StringComparer.OrdinalIgnoreCase);
+        return string.IsNullOrEmpty(origin) || AllowedOrigins(http, config).Contains(origin.TrimEnd('/'), StringComparer.OrdinalIgnoreCase);
     }
 
     private static async Task<IResult> Register(
@@ -100,7 +100,8 @@ public static class AuthEndpoints
         if (string.IsNullOrEmpty(request.Password))
             return Results.Problem(statusCode: 400, title: "Enter a password.");
 
-        var needsInvite = RequireInvite(config);
+        // The owner's own address (Admin:Email) needs no invite: otherwise nobody could create the first account that makes invites.
+        var needsInvite = RequireInvite(config) && !string.Equals(email, config["Admin:Email"], StringComparison.OrdinalIgnoreCase);
         if (needsInvite && InviteService.Normalize(request.InviteCode) is null) return InviteInvalid();
         // Spend the code first (atomically); it is given back below if the account cannot be created.
         if (needsInvite && !await invites.TryRedeemAsync(request.InviteCode)) return InviteInvalid();
@@ -231,24 +232,26 @@ public static class AuthEndpoints
         return Results.NoContent();
     }
 
-    private static string[] AllowedOrigins(IConfiguration config) =>
-        config.GetSection("Cors:Origins").Get<string[]>() ?? [];
+    /// <summary>The configured web origins plus this server's own address (the website is served from here in production).</summary>
+    private static string[] AllowedOrigins(HttpContext http, IConfiguration config) =>
+        [.. config.GetSection("Cors:Origins").Get<string[]>() ?? [], $"{http.Request.Scheme}://{http.Request.Host}"];
 
     /// <summary>The frontend origin to send the player back to, or null if it is not an allowed origin.</summary>
-    private static string? ResolveReturnOrigin(IConfiguration config, string? requested)
+    private static string? ResolveReturnOrigin(HttpContext http, IConfiguration config, string? requested)
     {
-        var origins = AllowedOrigins(config);
+        var origins = AllowedOrigins(http, config);
+        // With nothing requested, go back to this server's own website when it serves one, else the first configured origin.
         var origin = (requested ?? origins.FirstOrDefault())?.TrimEnd('/');
         return origin is not null && origins.Contains(origin, StringComparer.OrdinalIgnoreCase) ? origin : null;
     }
 
-    private static IResult GoogleStart(IConfiguration config, string? returnUrl, string? inviteCode)
+    private static IResult GoogleStart(HttpContext http, IConfiguration config, string? returnUrl, string? inviteCode)
     {
         if (string.IsNullOrEmpty(config["Authentication:Google:ClientId"]))
             return Results.Problem(statusCode: 501, title: "Google sign-in is not set up on this server yet.");
 
         // Only ever redirect back to a configured frontend origin (prevents open redirects).
-        var origin = ResolveReturnOrigin(config, returnUrl);
+        var origin = ResolveReturnOrigin(http, config, returnUrl);
         if (origin is null)
             return Results.Problem(statusCode: 400, title: "That return address is not allowed.");
 
@@ -272,7 +275,7 @@ public static class AuthEndpoints
         InviteService invites,
         RefreshService refresh)
     {
-        var origin = ResolveReturnOrigin(config, returnUrl);
+        var origin = ResolveReturnOrigin(http, config, returnUrl);
         if (origin is null)
             return Results.Problem(statusCode: 400, title: "That return address is not allowed.");
 

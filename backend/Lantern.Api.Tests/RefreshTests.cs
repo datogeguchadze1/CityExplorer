@@ -159,6 +159,16 @@ public class RefreshTests(LanternFactory factory) : IClassFixture<LanternFactory
     }
 
     [Fact]
+    public async Task The_servers_own_address_is_always_an_allowed_origin()
+    {
+        // In production the website is served from the API's own address, so no CORS setting is needed for it to work.
+        var (_, browser, _) = await SignedInBrowserAsync();
+        var own = new HttpRequestMessage(HttpMethod.Post, "/api/auth/refresh") { Headers = { { "Origin", "http://localhost" } } };
+
+        Assert.Equal(HttpStatusCode.OK, (await browser.SendAsync(own)).StatusCode);
+    }
+
+    [Fact]
     public async Task Cors_lets_the_app_send_its_cookie()
     {
         var request = new HttpRequestMessage(HttpMethod.Options, "/api/auth/refresh")

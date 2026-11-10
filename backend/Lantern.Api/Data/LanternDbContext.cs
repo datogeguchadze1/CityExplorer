@@ -1,4 +1,5 @@
 using Lantern.Api.Data.Entities;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -6,8 +7,11 @@ using Microsoft.EntityFrameworkCore;
 namespace Lantern.Api.Data;
 
 public class LanternDbContext(DbContextOptions<LanternDbContext> options)
-    : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>(options)
+    : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>(options), IDataProtectionKeyContext
 {
+    /// <summary>The keys that sign the email confirmation and password reset links. Kept in the database so links survive a restart or a second server.</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys { get; set; } = null!;
+
     public DbSet<PlayerProfile> Profiles => Set<PlayerProfile>();
     public DbSet<Completion> Completions => Set<Completion>();
     public DbSet<Place> Places => Set<Place>();

@@ -40,8 +40,15 @@ public class LanternFactory : WebApplicationFactory<Program>
     /// <summary>Errors the API logged while handling requests (otherwise a failure only shows as a bare 500).</summary>
     public ErrorLog ServerErrors { get; } = new();
 
+    // An empty folder, so tests never depend on a website build that happens to sit in the API's wwwroot.
+    private readonly string _emptySite = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"lantern-empty-site-{Guid.NewGuid():N}")).FullName;
+
+    /// <summary>The folder the API serves the website from. Empty unless a test provides one.</summary>
+    protected virtual string WebRoot => _emptySite;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
+        builder.UseWebRoot(WebRoot);
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<Microsoft.Extensions.Logging.ILoggerProvider>(new ErrorLogProvider(ServerErrors));
@@ -88,6 +95,7 @@ public class LanternFactory : WebApplicationFactory<Program>
             }
         }
         base.Dispose(disposing);
+        if (disposing && Directory.Exists(_emptySite)) Directory.Delete(_emptySite, recursive: true);
     }
 
     /// <summary>A client that does NOT follow redirects, so a 302 can never be mistaken for a 200 or hidden behind a login page.</summary>
