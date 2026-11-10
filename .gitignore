@@ -33,3 +33,6 @@ dist-ssr
 
 # unrelated project that lives in this folder
 /car-site/
+
+# the backend solution file is part of the project
+!backend/Lantern.sln

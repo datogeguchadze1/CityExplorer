@@ -11,7 +11,12 @@ import { fileURLToPath } from "node:url";
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const env = { ...process.env, SPA_BUILD: "1", VITE_API_URL: process.env.VITE_API_URL ?? "" };
 
-const build = spawnSync("npx", ["vite", "build"], { cwd: root, env, stdio: "inherit", shell: true });
+const build = spawnSync("npx", ["vite", "build"], {
+  cwd: root,
+  env,
+  stdio: "inherit",
+  shell: true,
+});
 if (build.status !== 0) process.exit(build.status ?? 1);
 
 const from = join(root, ".output", "public");
