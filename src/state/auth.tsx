@@ -16,6 +16,7 @@ import {
   onTokenChange,
   setToken,
   type AuthResponse,
+  type ConfirmationRequired,
   type MeResponse,
 } from "@/lib/api";
 
@@ -25,14 +26,20 @@ type AuthCtx = {
   user: User | null;
   /** True until we know whether the saved token is still good. */
   loading: boolean;
-  signInWithEmail: (email: string, password: string) => Promise<string | null>;
-  signUpWithEmail: (email: string, password: string) => Promise<string | null>;
+  signInWithEmail: (email: string, password: string) => Promise<AuthResult>;
+  /** With email confirmation on, success means "check your inbox" (`needsConfirmation`), not signed in yet. */
+  signUpWithEmail: (email: string, password: string) => Promise<AuthResult>;
+  /** Opens the link from the confirmation email; signs the player in. Resolves with an error message or null. */
+  confirmEmail: (email: string, token: string) => Promise<string | null>;
   /** Leaves the page for Google. Resolves with an error message only if that is not possible. */
   signInWithGoogle: () => Promise<string | null>;
   /** Used by /auth/callback after Google sends the player back with a token. */
   completeExternalLogin: (token: string) => Promise<string | null>;
   signOut: () => Promise<void>;
 };
+
+/** error: message to show; needsConfirmation: the account exists but its email is not confirmed yet. */
+export type AuthResult = { error: string | null; needsConfirmation?: boolean };
 
 const AuthContext = createContext<AuthCtx | null>(null);
 
@@ -85,7 +92,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signInWithEmail = useCallback(
-    async (email: string, password: string) => {
+    async (email: string, password: string): Promise<AuthResult> => {
       try {
         finishSignIn(
           await apiFetch<AuthResponse>("/api/auth/login", {
@@ -93,21 +100,40 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             json: { email, password },
           }),
         );
-        return null;
+        return { error: null };
       } catch (e) {
-        return messageOf(e);
+        if (e instanceof ApiError && e.code === "email_not_confirmed")
+          return { error: e.message, needsConfirmation: true };
+        return { error: messageOf(e) };
       }
     },
     [finishSignIn],
   );
 
   const signUpWithEmail = useCallback(
-    async (email: string, password: string) => {
+    async (email: string, password: string): Promise<AuthResult> => {
+      try {
+        const result = await apiFetch<AuthResponse | ConfirmationRequired>("/api/auth/register", {
+          method: "POST",
+          json: { email, password },
+        });
+        if ("confirmationRequired" in result) return { error: null, needsConfirmation: true };
+        finishSignIn(result);
+        return { error: null };
+      } catch (e) {
+        return { error: messageOf(e) };
+      }
+    },
+    [finishSignIn],
+  );
+
+  const confirmEmail = useCallback(
+    async (email: string, token: string) => {
       try {
         finishSignIn(
-          await apiFetch<AuthResponse>("/api/auth/register", {
+          await apiFetch<AuthResponse>("/api/auth/confirm-email", {
             method: "POST",
-            json: { email, password },
+            json: { email, token },
           }),
         );
         return null;
@@ -158,6 +184,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loading,
     signInWithEmail,
     signUpWithEmail,
+    confirmEmail,
     signInWithGoogle,
     completeExternalLogin,
     signOut,

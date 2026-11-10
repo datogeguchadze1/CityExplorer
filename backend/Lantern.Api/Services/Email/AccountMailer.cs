@@ -9,9 +9,15 @@ public sealed class AccountMailer(
     UserManager<AppUser> users, IEmailSender sender, IConfiguration config, ILogger<AccountMailer> log)
 {
     /// <summary>Where the links point: <c>App:FrontendUrl</c>, or the first allowed web origin.</summary>
-    private string FrontendUrl =>
-        (config["App:FrontendUrl"] ?? config.GetSection("Cors:Origins").Get<string[]>()?.FirstOrDefault() ?? "http://localhost:3000")
-        .TrimEnd('/');
+    private string FrontendUrl
+    {
+        get
+        {
+            var configured = config["App:FrontendUrl"];
+            if (!string.IsNullOrWhiteSpace(configured)) return configured.TrimEnd('/');
+            return (config.GetSection("Cors:Origins").Get<string[]>()?.FirstOrDefault() ?? "http://localhost:3000").TrimEnd('/');
+        }
+    }
 
     private string Link(string path, string email, string token) =>
         $"{FrontendUrl}{path}?email={Uri.EscapeDataString(email)}&token={Uri.EscapeDataString(token)}";

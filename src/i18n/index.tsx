@@ -158,6 +158,36 @@ const dict = {
   "auth.signUp": { ka: "რეგისტრაცია", en: "Sign up" },
   "auth.noAccount": { ka: "ახალი ხარ?", en: "New here?" },
   "auth.haveAccount": { ka: "უკვე გაქვს ანგარიში?", en: "Have an account?" },
+  "auth.checkEmail": { ka: "შეამოწმე ელფოსტა", en: "Check your email" },
+  "auth.checkEmailBody": {
+    ka: "დადასტურების ბმული გავაგზავნეთ მისამართზე {email}. გახსენი და გააგრძელე.",
+    en: "We sent a confirmation link to {email}. Open it to finish creating your account.",
+  },
+  "auth.resend": { ka: "ბმულის თავიდან გაგზავნა", en: "Send the link again" },
+  "auth.resent": { ka: "გაგზავნილია. შეამოწმე ელფოსტა.", en: "Sent. Check your inbox." },
+  "auth.backToSignIn": { ka: "შესვლის გვერდზე დაბრუნება", en: "Back to sign in" },
+  "auth.forgot": { ka: "დაგავიწყდა პაროლი?", en: "Forgot your password?" },
+  "auth.forgotTitle": { ka: "პაროლის აღდგენა", en: "Reset your password" },
+  "auth.forgotBody": {
+    ka: "მიუთითე ელფოსტა და გამოგიგზავნით ბმულს ახალი პაროლის დასაყენებლად.",
+    en: "Enter your email and we'll send you a link to choose a new password.",
+  },
+  "auth.sendLink": { ka: "ბმულის გაგზავნა", en: "Send reset link" },
+  "auth.forgotSent": {
+    ka: "თუ ამ მისამართით ანგარიში არსებობს, ბმული გაგზავნილია.",
+    en: "If an account exists for that address, a reset link is on its way.",
+  },
+  "auth.newPassword": { ka: "ახალი პაროლი", en: "New password" },
+  "auth.savePassword": { ka: "პაროლის შენახვა", en: "Save password" },
+  "auth.resetDone": {
+    ka: "პაროლი შეცვლილია. ახლა შეგიძლია შესვლა.",
+    en: "Password changed. You can sign in now.",
+  },
+  "auth.confirming": { ka: "ელფოსტას ვადასტურებთ…", en: "Confirming your email…" },
+  "auth.linkBad": {
+    ka: "ბმული არასწორია ან ვადაგასულია.",
+    en: "This link is invalid or has expired.",
+  },
   "auth.signingIn": { ka: "შენ შეგყავს ანგარიშში…", en: "Signing you in…" },
   "auth.guest": { ka: "გაგრძელება ანგარიშის გარეშე", en: "Continue without an account" },
   "auth.googleFailed": {

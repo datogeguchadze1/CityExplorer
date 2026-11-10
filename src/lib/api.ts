@@ -47,10 +47,13 @@ export function setToken(token: string | null): void {
 export class ApiError extends Error {
   /** HTTP status, or 0 when the server could not be reached at all. */
   readonly status: number;
-  constructor(status: number, message: string) {
+  /** A machine-readable reason some answers carry, e.g. "email_not_confirmed". */
+  readonly code: string | undefined;
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.name = "ApiError";
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -79,13 +82,15 @@ export async function apiFetch<T = void>(path: string, init: Init = {}): Promise
     // The server said the token is no good: forget it. (Network errors above keep the token.)
     if (response.status === 401 && token) setToken(null);
     let message = `Request failed (${response.status}).`;
+    let code: string | undefined;
     try {
-      const problem = (await response.json()) as { title?: string; detail?: string };
+      const problem = (await response.json()) as { title?: string; detail?: string; code?: string };
       message = problem.detail ?? problem.title ?? message;
+      code = problem.code;
     } catch {
       /* not JSON */
     }
-    throw new ApiError(response.status, message);
+    throw new ApiError(response.status, message, code);
   }
 
   if (response.status === 204) return undefined as T;
@@ -95,6 +100,9 @@ export async function apiFetch<T = void>(path: string, init: Init = {}): Promise
 // ---- response shapes (mirror backend/Lantern.Api/Dtos/Dtos.cs) ----
 
 export type AuthResponse = { token: string; user: { id: string; email: string } };
+
+/** What sign-up answers while the address still has to be confirmed by email (HTTP 202). */
+export type ConfirmationRequired = { confirmationRequired: true; email: string };
 
 export type LocalizedText = { ka: string; en: string };
 

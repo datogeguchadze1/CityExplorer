@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, MailCheck } from "lucide-react";
+import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/state/auth";
 import { useI18n } from "@/i18n";
 
@@ -20,6 +21,9 @@ function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // Set once the account exists but its email still has to be confirmed.
+  const [pendingEmail, setPendingEmail] = useState<string | null>(null);
+  const [resent, setResent] = useState(false);
 
   // The server sends the player back here with #error=google when Google sign-in did not complete.
   useEffect(() => {
@@ -32,12 +36,61 @@ function LoginPage() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    const err =
+    const result =
       mode === "in"
         ? await signInWithEmail(email, password)
         : await signUpWithEmail(email, password);
-    if (err) return setError(err);
+    if (result.needsConfirmation) {
+      setResent(false);
+      return setPendingEmail(email);
+    }
+    if (result.error) return setError(result.error);
     void navigate({ to: "/" }); // signing up also signs in
+  }
+
+  async function resend() {
+    if (!pendingEmail) return;
+    await apiFetch("/api/auth/resend-confirmation", {
+      method: "POST",
+      json: { email: pendingEmail },
+    }).catch(() => undefined);
+    setResent(true);
+  }
+
+  if (pendingEmail) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-background px-6">
+        <div className="w-full max-w-md text-center">
+          <span className="mx-auto grid size-16 place-items-center rounded-full bg-secondary">
+            <MailCheck className="size-8 text-primary" aria-hidden />
+          </span>
+          <h1 className="mt-6 font-display text-[28px] font-bold tracking-tight">
+            {t("auth.checkEmail")}
+          </h1>
+          <p className="mt-3 text-[15px] leading-relaxed text-muted-foreground">
+            {t("auth.checkEmailBody").replace("{email}", pendingEmail)}
+          </p>
+          <button
+            type="button"
+            onClick={() => void resend()}
+            disabled={resent}
+            className="mt-6 h-[52px] w-full rounded-2xl border border-border bg-card text-base font-semibold transition-colors hover:bg-secondary disabled:opacity-60"
+          >
+            {resent ? t("auth.resent") : t("auth.resend")}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setPendingEmail(null);
+              setMode("in");
+            }}
+            className="mt-2 flex h-11 w-full items-center justify-center text-sm font-medium text-muted-foreground hover:text-foreground"
+          >
+            {t("auth.backToSignIn")}
+          </button>
+        </div>
+      </main>
+    );
   }
 
   return (
@@ -112,6 +165,14 @@ function LoginPage() {
               className={field}
             />
           </div>
+          {mode === "in" && (
+            <Link
+              to="/forgot"
+              className="-mt-1 inline-flex min-h-9 items-center self-start text-sm font-medium text-primary hover:underline"
+            >
+              {t("auth.forgot")}
+            </Link>
+          )}
           {error && (
             <p role="alert" className="text-sm text-destructive">
               {error}

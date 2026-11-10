@@ -274,3 +274,30 @@ public class AuthRateLimitTests(AuthRateLimitFactory factory) : IClassFixture<Au
         Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
     }
 }
+
+/// <summary>No App:FrontendUrl set (the default): links point at the first allowed web origin.</summary>
+public class DefaultLinkFactory : LanternFactory
+{
+    public CapturingEmailSender Mail { get; } = new();
+    protected override Dictionary<string, string?> ExtraSettings() => new() { ["Auth:RequireConfirmedEmail"] = "true", ["App:FrontendUrl"] = "" };
+
+    protected override void ConfigureMoreServices(IServiceCollection services)
+    {
+        services.RemoveAll<IEmailSender>();
+        services.AddSingleton<IEmailSender>(Mail);
+    }
+}
+
+public class DefaultLinkTests(DefaultLinkFactory factory) : IClassFixture<DefaultLinkFactory>
+{
+    [Fact]
+    public async Task Links_use_the_first_allowed_web_origin_when_no_frontend_url_is_set()
+    {
+        var email = LanternFactory.NewEmail();
+        await factory.NewClient().PostAsJsonAsync("/api/auth/register", new { email, password = "secret1" });
+
+        var mail = Assert.Single(factory.Mail.To(email));
+
+        Assert.Contains(LanternFactory.AllowedOrigin + "/auth/confirm?email=", mail.Text);
+    }
+}
