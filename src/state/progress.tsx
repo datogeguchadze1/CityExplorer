@@ -31,7 +31,7 @@ const initial: ProgressState = {
   cityId: DEFAULT_CITY_ID,
   completed: [],
   points: 0,
-  streak: 3,
+  streak: 0,
   km: 0,
   days: [],
   onboarded: false,
