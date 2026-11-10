@@ -6,6 +6,12 @@ public sealed record LoginRequest(string? Email, string? Password);
 public sealed record UserDto(Guid Id, string Email);
 public sealed record AuthResponse(string Token, UserDto User);
 
+/// <summary>Sent instead of a token when the address still has to be confirmed by email.</summary>
+public sealed record ConfirmationRequiredResponse(bool ConfirmationRequired, string Email);
+public sealed record EmailRequest(string? Email);
+public sealed record ConfirmEmailRequest(string? Email, string? Token);
+public sealed record ResetPasswordRequest(string? Email, string? Token, string? NewPassword);
+
 // ---- the signed-in player ----
 public sealed record MeResponse(
     Guid Id,

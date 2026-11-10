@@ -56,6 +56,8 @@ public class LanternFactory : WebApplicationFactory<Program>
                 ["Jwt:Key"] = TestJwtKey,
                 ["Cors:Origins:0"] = AllowedOrigin,
                 ["Cors:Origins:1"] = "http://localhost:3000",
+                ["Auth:RequireConfirmedEmail"] = "false", // most tests just want an account; EmailTests turns it on
+                ["RateLimit:AuthPerMinute"] = "100000",
                 ["Authentication:Google:ClientId"] = "",
                 ["Authentication:Google:ClientSecret"] = "",
             };

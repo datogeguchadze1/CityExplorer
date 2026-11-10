@@ -4,6 +4,7 @@ using Lantern.Api.Data;
 using Lantern.Api.Data.Entities;
 using Lantern.Api.Endpoints;
 using Lantern.Api.Services;
+using Lantern.Api.Services.Email;
 using Lantern.Api.Services.Photos;
 using Microsoft.AspNetCore.Authentication.Google;
 using Microsoft.AspNetCore.Diagnostics;
@@ -44,7 +45,16 @@ builder.Services
         options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(5);
     })
     .AddRoles<IdentityRole<Guid>>()
-    .AddEntityFrameworkStores<LanternDbContext>();
+    .AddEntityFrameworkStores<LanternDbContext>()
+    .AddDefaultTokenProviders(); // email confirmation and password reset links
+
+// ---- email: SMTP when configured, otherwise the message is only written to the log ----
+builder.Services.AddOptions<SmtpOptions>().Bind(builder.Configuration.GetSection("Email:Smtp"));
+builder.Services.AddSingleton<IEmailSender>(sp =>
+    string.IsNullOrWhiteSpace(sp.GetRequiredService<IOptions<SmtpOptions>>().Value.Host)
+        ? ActivatorUtilities.CreateInstance<LoggingEmailSender>(sp)
+        : ActivatorUtilities.CreateInstance<SmtpEmailSender>(sp));
+builder.Services.AddScoped<AccountMailer>();
 
 builder.Services.AddScoped<RoleService>();
 
@@ -70,6 +80,17 @@ builder.Services.AddScoped<SubmissionService>();
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    // Sign-up, sign-in and the email links: per client address, so guessing or mail-bombing is slowed down.
+    options.AddPolicy(AuthEndpoints.AuthRateLimitPolicy, http =>
+    {
+        var limit = http.RequestServices.GetRequiredService<IConfiguration>().GetValue("RateLimit:AuthPerMinute", 20);
+        return RateLimitPartition.GetFixedWindowLimiter(http.Connection.RemoteIpAddress?.ToString() ?? "anonymous", _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = limit,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+        });
+    });
     options.AddPolicy(SubmissionEndpoints.RateLimitPolicy, http =>
     {
         var limit = http.RequestServices.GetRequiredService<IConfiguration>().GetValue("RateLimit:SubmitPerHour", 20);

@@ -3,6 +3,7 @@ using System.Security.Claims;
 using Lantern.Api.Data;
 using Lantern.Api.Data.Entities;
 using Lantern.Api.Dtos;
+using Lantern.Api.Services.Email;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 
@@ -13,12 +14,20 @@ public static class AuthEndpoints
     /// <summary>Cookie scheme used only for the few seconds of the Google sign-in handshake.</summary>
     public const string ExternalScheme = "External";
     public const string GoogleScheme = "Google";
+    public const string AuthRateLimitPolicy = "auth";
+
+    /// <summary>On by default. Development turns it off until email sending is set up.</summary>
+    private static bool RequireConfirmedEmail(IConfiguration config) => config.GetValue("Auth:RequireConfirmedEmail", true);
 
     public static void MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/auth").WithTags("Auth");
-        group.MapPost("/register", Register);
-        group.MapPost("/login", Login);
+        group.MapPost("/register", Register).RequireRateLimiting(AuthRateLimitPolicy);
+        group.MapPost("/login", Login).RequireRateLimiting(AuthRateLimitPolicy);
+        group.MapPost("/confirm-email", ConfirmEmail).RequireRateLimiting(AuthRateLimitPolicy);
+        group.MapPost("/resend-confirmation", ResendConfirmation).RequireRateLimiting(AuthRateLimitPolicy);
+        group.MapPost("/forgot-password", ForgotPassword).RequireRateLimiting(AuthRateLimitPolicy);
+        group.MapPost("/reset-password", ResetPassword).RequireRateLimiting(AuthRateLimitPolicy);
         group.MapGet("/google", GoogleStart);
         group.MapGet("/google/callback", GoogleCallback);
     }
@@ -31,7 +40,9 @@ public static class AuthEndpoints
         UserManager<AppUser> users,
         LanternDbContext db,
         JwtTokenService tokens,
-        RoleService roles)
+        RoleService roles,
+        AccountMailer mailer,
+        IConfiguration config)
     {
         var email = request.Email?.Trim();
         if (string.IsNullOrEmpty(email) || !MailAddress.TryCreate(email, out _))
@@ -52,6 +63,13 @@ public static class AuthEndpoints
         }
 
         await db.GetOrCreateProfileAsync(user.Id);
+
+        if (RequireConfirmedEmail(config))
+        {
+            await mailer.SendConfirmationAsync(user);
+            return Results.Accepted(value: new ConfirmationRequiredResponse(true, email));
+        }
+
         return Results.Ok(await ToAuthResponseAsync(user, tokens, roles));
     }
 
@@ -59,7 +77,8 @@ public static class AuthEndpoints
         LoginRequest request,
         UserManager<AppUser> users,
         JwtTokenService tokens,
-        RoleService roles)
+        RoleService roles,
+        IConfiguration config)
     {
         // Same answer for "no such user" and "wrong password" so the API does not reveal which emails exist.
         var invalid = Results.Problem(statusCode: 401, title: "Wrong email or password.");
@@ -80,7 +99,76 @@ public static class AuthEndpoints
         }
 
         await users.ResetAccessFailedCountAsync(user);
+
+        // Only said after the password is right, so it does not reveal which emails have accounts.
+        if (RequireConfirmedEmail(config) && !user.EmailConfirmed)
+            return Results.Problem(
+                statusCode: 403,
+                title: "Please confirm your email first. We sent you a link.",
+                extensions: new Dictionary<string, object?> { ["code"] = "email_not_confirmed" });
+
         return Results.Ok(await ToAuthResponseAsync(user, tokens, roles));
+    }
+
+    private static IResult InvalidLink() =>
+        Results.Problem(statusCode: 400, title: "This link is invalid or has expired. Ask for a new one.");
+
+    /// <summary>The link in the confirmation email lands here (via the web app). Confirming also signs the player in.</summary>
+    private static async Task<IResult> ConfirmEmail(
+        ConfirmEmailRequest request, UserManager<AppUser> users, JwtTokenService tokens, RoleService roles)
+    {
+        if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Token)) return InvalidLink();
+        var user = await users.FindByEmailAsync(request.Email.Trim());
+        if (user is null) return InvalidLink();
+
+        var result = await users.ConfirmEmailAsync(user, request.Token);
+        if (!result.Succeeded) return InvalidLink();
+        return Results.Ok(await ToAuthResponseAsync(user, tokens, roles));
+    }
+
+    /// <summary>Always 204, whether or not the address has an account, so it cannot be used to find out who is registered.</summary>
+    private static async Task<IResult> ResendConfirmation(
+        EmailRequest request, UserManager<AppUser> users, AccountMailer mailer)
+    {
+        if (!string.IsNullOrWhiteSpace(request.Email) && await users.FindByEmailAsync(request.Email.Trim()) is { EmailConfirmed: false } user)
+            await mailer.SendConfirmationAsync(user);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> ForgotPassword(
+        EmailRequest request, UserManager<AppUser> users, AccountMailer mailer)
+    {
+        if (!string.IsNullOrWhiteSpace(request.Email) && await users.FindByEmailAsync(request.Email.Trim()) is { } user)
+            await mailer.SendPasswordResetAsync(user);
+        return Results.NoContent();
+    }
+
+    private static async Task<IResult> ResetPassword(ResetPasswordRequest request, UserManager<AppUser> users)
+    {
+        if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Token)) return InvalidLink();
+        if (string.IsNullOrEmpty(request.NewPassword))
+            return Results.Problem(statusCode: 400, title: "Enter a new password.");
+
+        var user = await users.FindByEmailAsync(request.Email.Trim());
+        if (user is null) return InvalidLink();
+
+        var result = await users.ResetPasswordAsync(user, request.Token, request.NewPassword);
+        if (!result.Succeeded)
+        {
+            if (result.Errors.Any(e => e.Code == "InvalidToken")) return InvalidLink();
+            return Results.Problem(statusCode: 400, title: "That password is not allowed.",
+                detail: string.Join(" ", result.Errors.Select(e => e.Description)));
+        }
+
+        // The link came from the player's inbox, so it also proves the address; and a lockout from failed guesses ends.
+        if (!user.EmailConfirmed)
+        {
+            user.EmailConfirmed = true;
+            await users.UpdateAsync(user);
+        }
+        await users.SetLockoutEndDateAsync(user, null);
+        await users.ResetAccessFailedCountAsync(user);
+        return Results.NoContent();
     }
 
     private static string[] AllowedOrigins(IConfiguration config) =>
