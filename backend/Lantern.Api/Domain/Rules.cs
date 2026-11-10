@@ -12,9 +12,9 @@ public static class Cities
 
     public static readonly IReadOnlyDictionary<string, CityInfo> All = new Dictionary<string, CityInfo>(StringComparer.Ordinal)
     {
+        // Only Tbilisi for now. Rustavi (41.55, 45.00; box 41.50/44.95 to 41.62/45.10) and Batumi (41.6168, 41.6367;
+        // box 41.58/41.58 to 41.70/41.70) can be added back here and in src/data/cities.ts when there is content for them.
         ["tbilisi"] = new("tbilisi", 41.7100, 44.7930, 41.62, 44.68, 41.80, 44.95),
-        ["rustavi"] = new("rustavi", 41.5500, 45.0000, 41.50, 44.95, 41.62, 45.10),
-        ["batumi"] = new("batumi", 41.6168, 41.6367, 41.58, 41.58, 41.70, 41.70),
     };
 
     public static bool IsKnown(string? id) => id is not null && All.ContainsKey(id);

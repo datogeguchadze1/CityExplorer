@@ -15,6 +15,7 @@ public class LanternDbContext(DbContextOptions<LanternDbContext> options)
     public DbSet<Submission> Submissions => Set<Submission>();
     public DbSet<InviteCode> InviteCodes => Set<InviteCode>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<Season> Seasons => Set<Season>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -39,6 +40,17 @@ public class LanternDbContext(DbContextOptions<LanternDbContext> options)
             e.HasIndex(p => new { p.IsActive, p.Lat, p.Lng });
             e.HasIndex(p => new { p.CityId, p.IsActive });
         });
+
+        builder.Entity<Season>(e =>
+        {
+            e.ToTable("Seasons");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Name).HasMaxLength(60).IsRequired();
+            e.Property(x => x.Prize).HasMaxLength(200);
+            e.HasIndex(x => new { x.StartsOn, x.EndsOn });
+        });
+
+        builder.Entity<Completion>().HasIndex(c => c.CompletedAt); // week and season boards sum by date
 
         builder.Entity<RefreshToken>(e =>
         {

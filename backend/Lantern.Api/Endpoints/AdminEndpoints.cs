@@ -21,9 +21,72 @@ public static class AdminEndpoints
         group.MapPut("/places/{id:guid}", UpdatePlace);
         group.MapDelete("/places/{id:guid}", DeactivatePlace);
         group.MapPost("/places/import-osm", ImportOsm);
+        group.MapGet("/seasons", ListSeasons);
+        group.MapPost("/seasons", CreateSeason);
+        group.MapPut("/seasons/{id:guid}", UpdateSeason);
+        group.MapDelete("/seasons/{id:guid}", DeleteSeason);
         group.MapGet("/invites", ListInvites);
         group.MapPost("/invites", CreateInvites);
         group.MapDelete("/invites/{id:guid}", DeactivateInvite);
+    }
+
+    // ---------- seasons ----------
+
+    /// <summary>Returns what is wrong with a season, or null if it is fine. Fills the parsed dates.</summary>
+    private static string? ValidateSeason(SeasonUpsertRequest r, List<Season> others, out DateOnly start, out DateOnly end)
+    {
+        start = end = default;
+        var name = (r.Name ?? "").Trim();
+        if (name.Length is < 1 or > 60) return "Give the season a name of up to 60 characters.";
+        if ((r.Prize?.Trim().Length ?? 0) > 200) return "The prize text is limited to 200 characters.";
+        if (!DateOnly.TryParseExact(r.StartsOn, "yyyy-MM-dd", out start) || !DateOnly.TryParseExact(r.EndsOn, "yyyy-MM-dd", out end))
+            return "Dates must look like 2026-12-01.";
+        if (end < start) return "The season cannot end before it starts.";
+        if (end.DayNumber - start.DayNumber > 365) return "A season can be at most a year long.";
+        var (s0, e0) = (start, end);
+        if (others.Any(o => o.StartsOn <= e0 && o.EndsOn >= s0))
+            return "That overlaps another season. Seasons cannot overlap, so every day belongs to at most one.";
+        return null;
+    }
+
+    private static async Task<IResult> ListSeasons(LanternDbContext db, LeaderboardService board, CancellationToken ct)
+    {
+        var items = await db.Seasons.AsNoTracking().OrderByDescending(s => s.StartsOn).ToListAsync(ct);
+        return Results.Ok(items.Select(board.ToDto).ToList());
+    }
+
+    private static async Task<IResult> CreateSeason(SeasonUpsertRequest request, LanternDbContext db, LeaderboardService board, CancellationToken ct)
+    {
+        var others = await db.Seasons.AsNoTracking().ToListAsync(ct);
+        if (ValidateSeason(request, others, out var start, out var end) is { } problem)
+            return Results.Problem(statusCode: 400, title: problem);
+
+        var season = new Season { Name = request.Name!.Trim(), StartsOn = start, EndsOn = end, Prize = string.IsNullOrWhiteSpace(request.Prize) ? null : request.Prize.Trim() };
+        db.Seasons.Add(season);
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(board.ToDto(season));
+    }
+
+    private static async Task<IResult> UpdateSeason(Guid id, SeasonUpsertRequest request, LanternDbContext db, LeaderboardService board, CancellationToken ct)
+    {
+        var season = await db.Seasons.FirstOrDefaultAsync(s => s.Id == id, ct);
+        if (season is null) return Results.NotFound();
+        var others = await db.Seasons.AsNoTracking().Where(s => s.Id != id).ToListAsync(ct);
+        if (ValidateSeason(request, others, out var start, out var end) is { } problem)
+            return Results.Problem(statusCode: 400, title: problem);
+
+        season.Name = request.Name!.Trim();
+        season.StartsOn = start;
+        season.EndsOn = end;
+        season.Prize = string.IsNullOrWhiteSpace(request.Prize) ? null : request.Prize.Trim();
+        await db.SaveChangesAsync(ct);
+        return Results.Ok(board.ToDto(season));
+    }
+
+    private static async Task<IResult> DeleteSeason(Guid id, LanternDbContext db, CancellationToken ct)
+    {
+        var deleted = await db.Seasons.Where(s => s.Id == id).ExecuteDeleteAsync(ct);
+        return deleted == 0 ? Results.NotFound() : Results.NoContent();
     }
 
     private static InviteDto ToDto(InviteCode c) =>

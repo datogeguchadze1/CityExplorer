@@ -29,15 +29,19 @@ public class GeoTests
     }
 
     [Fact]
-    public void Tbilisi_to_Rustavi_is_about_25_kilometers()
+    public void Tbilisi_to_the_old_Rustavi_centre_is_about_25_kilometers()
     {
         var tbilisi = Cities.Get("tbilisi");
-        var rustavi = Cities.Get("rustavi");
 
-        var meters = Geo.DistanceMeters(tbilisi.Lat, tbilisi.Lng, rustavi.Lat, rustavi.Lng);
+        var meters = Geo.DistanceMeters(tbilisi.Lat, tbilisi.Lng, 41.55, 45.0); // Rustavi, not a playable city right now
 
         Assert.InRange(meters, 23_000, 27_000);
     }
+
+    [Theory]
+    [InlineData("rustavi")]
+    [InlineData("batumi")]
+    public void Only_Tbilisi_is_playable_for_now(string id) => Assert.False(Cities.IsKnown(id));
 
     [Theory]
     [InlineData(41.7, 44.8, true)]
@@ -69,8 +73,6 @@ public class GeoTests
 
     [Theory]
     [InlineData("tbilisi")]
-    [InlineData("rustavi")]
-    [InlineData("batumi")]
     public void Every_city_centre_lies_inside_its_own_bounding_box(string id)
     {
         var city = Cities.Get(id);

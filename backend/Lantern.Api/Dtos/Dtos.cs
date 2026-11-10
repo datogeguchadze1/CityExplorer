@@ -44,6 +44,11 @@ public sealed record NicknameResponse(string Nickname);
 // ---- public ranking ----
 public sealed record LeaderboardEntryDto(string Nickname, string CityId, int Points, int Streak);
 
+// ---- seasons ----
+public sealed record SeasonDto(Guid Id, string Name, string StartsOn, string EndsOn, string? Prize, int DaysLeft);
+public sealed record LeaderboardInfoResponse(string Today, string WeekFrom, string WeekTo, SeasonDto? Season);
+public sealed record SeasonUpsertRequest(string? Name, string? StartsOn, string? EndsOn, string? Prize);
+
 // ---- quests ----
 public sealed record Localized(string Ka, string En);
 

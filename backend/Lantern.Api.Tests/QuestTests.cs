@@ -206,16 +206,15 @@ public class QuestTests(LanternFactory factory) : IClassFixture<LanternFactory>
     public async Task Without_a_position_the_players_city_centre_is_used()
     {
         factory.Clock.SetUtcNow(Morning);
-        var batumi = Cities.Get("batumi");
-        await AddPlaceAsync(North((batumi.Lat, batumi.Lng), 200), "Batumi spot");
+        var tbilisi = Cities.Get("tbilisi");
+        await AddPlaceAsync(North((tbilisi.Lat, tbilisi.Lng), 200), "Centre spot");
         var player = await factory.RegisterAsync();
-        await player.Client.SetSettingsAsync(city: "batumi");
 
         var response = await player.Client.GetAsync("/api/quests/today"); // no lat/lng
         var today = (await response.Content.ReadFromJsonAsync<TodayQuestsResponse>())!;
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains(today.Quests, q => q.Place.Title.En == "Batumi spot");
+        Assert.Contains(today.Quests, q => q.Place.Title.En == "Centre spot");
     }
 
     [Theory]

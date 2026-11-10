@@ -62,6 +62,7 @@ builder.Services.AddScoped<RoleService>();
 builder.Services.TryAddSingleton(TimeProvider.System); // tests replace this to control "today"
 builder.Services.AddScoped<QuestService>();
 builder.Services.AddScoped<InviteService>();
+builder.Services.AddScoped<LeaderboardService>();
 builder.Services.AddScoped<RefreshService>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddOptions<RetentionOptions>().Bind(builder.Configuration.GetSection("Retention"));

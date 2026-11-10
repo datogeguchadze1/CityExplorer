@@ -115,7 +115,7 @@ public class OsmParserTests
     [Fact]
     public void The_query_leaves_out_small_memorial_plaques_but_keeps_statues_and_monuments()
     {
-        var query = OsmImporter.BuildQuery(Cities.Get("batumi"));
+        var query = OsmImporter.BuildQuery(Cities.Get("tbilisi"));
 
         // A bare ["historic"] filter would pull in hundreds of plaques for individual people.
         Assert.DoesNotContain("""nwr["historic"]["name"]""", query);
@@ -164,7 +164,7 @@ public class OsmImportTests(LanternFactory factory) : IClassFixture<LanternFacto
     [Fact]
     public async Task Imported_places_get_default_text_in_both_languages()
     {
-        await ImportAsync("batumi", [Osm("node/9010", "Gamma Tower", 41.5, 41.5)]);
+        await ImportAsync("tbilisi", [Osm("node/9010", "Gamma Tower", 41.5, 41.5)]);
 
         var place = await factory.WithDbAsync(db => db.Places.SingleAsync(p => p.OsmId == "node/9010"));
 

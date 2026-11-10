@@ -74,11 +74,11 @@ public class MeTests(LanternFactory factory) : IClassFixture<LanternFactory>
     {
         var player = await factory.RegisterAsync();
 
-        var save = await player.Client.SetSettingsAsync(city: "batumi", onboarded: true);
+        var save = await player.Client.SetSettingsAsync(city: "tbilisi", onboarded: true);
         Assert.Equal(HttpStatusCode.NoContent, save.StatusCode);
 
         var me = await player.Client.GetMeAsync();
-        Assert.Equal("batumi", me.CityId);
+        Assert.Equal("tbilisi", me.CityId);
         Assert.True(me.Onboarded);
         Assert.Equal(0, me.Points);
         Assert.Equal(0, me.Streak);
@@ -86,12 +86,15 @@ public class MeTests(LanternFactory factory) : IClassFixture<LanternFactory>
         Assert.Empty(me.Completed);
     }
 
-    [Fact]
-    public async Task Settings_reject_an_unknown_city()
+    [Theory]
+    [InlineData("paris")]
+    [InlineData("batumi")]  // not playable for now
+    [InlineData("rustavi")]
+    public async Task Settings_reject_a_city_that_is_not_available(string city)
     {
         var player = await factory.RegisterAsync();
 
-        var response = await player.Client.SetSettingsAsync(city: "paris");
+        var response = await player.Client.SetSettingsAsync(city: city);
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal("tbilisi", (await player.Client.GetMeAsync()).CityId);

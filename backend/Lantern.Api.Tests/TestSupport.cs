@@ -45,6 +45,8 @@ public class LanternFactory : WebApplicationFactory<Program>
         builder.ConfigureTestServices(services =>
         {
             services.AddSingleton<Microsoft.Extensions.Logging.ILoggerProvider>(new ErrorLogProvider(ServerErrors));
+            services.RemoveAll<LeaderboardService>();
+            services.AddScoped(sp => new LeaderboardService(sp.GetRequiredService<LanternDbContext>(), Clock));
             services.RemoveAll<QuestService>();
             services.AddScoped(sp => new QuestService(sp.GetRequiredService<LanternDbContext>(), Clock));
             ConfigureMoreServices(services);
