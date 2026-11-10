@@ -54,10 +54,10 @@ export class ApiError extends Error {
   }
 }
 
-type Init = Omit<RequestInit, "body"> & { json?: unknown };
+type Init = Omit<RequestInit, "body"> & { json?: unknown; form?: FormData };
 
 export async function apiFetch<T = void>(path: string, init: Init = {}): Promise<T> {
-  const { json, headers, ...rest } = init;
+  const { json, form, headers, ...rest } = init;
   const token = getToken();
   const finalHeaders = new Headers(headers);
   if (json !== undefined) finalHeaders.set("Content-Type", "application/json");
@@ -69,6 +69,7 @@ export async function apiFetch<T = void>(path: string, init: Init = {}): Promise
       ...rest,
       headers: finalHeaders,
       ...(json !== undefined ? { body: JSON.stringify(json) } : {}),
+      ...(form !== undefined ? { body: form } : {}), // the browser sets the multipart Content-Type itself
     });
   } catch {
     throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
@@ -154,9 +155,35 @@ export type MeResponse = {
   points: number;
   streak: number;
   km: number;
-  days: number[];
   onboarded: boolean;
-  unlocked: string[];
   completed: string[];
   isAdmin: boolean;
+};
+
+// ---- submitting a proof photo ----
+
+export type SubmissionRejectReason =
+  | "too_far"
+  | "gps_inaccurate"
+  | "photo_reused"
+  | "photo_rejected"
+  | "unreadable_image"
+  | "already_done"
+  | "not_today"
+  | "too_many_attempts";
+
+/** The server's answer to POST /api/quests/{id}/submit (mirrors SubmissionOutcome in the backend). */
+export type SubmissionOutcome = {
+  status: "approved" | "rejected";
+  reason: SubmissionRejectReason | null;
+  message: string;
+  distanceMeters: number | null;
+  allowedMeters: number | null;
+  pointsAwarded: number;
+  pointsBefore: number;
+  pointsTotal: number;
+  streak: number;
+  km: number;
+  summary: string | null;
+  submissionId: string | null;
 };

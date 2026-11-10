@@ -31,7 +31,7 @@ export const Route = createFileRoute("/profile")({
 
 function ProfilePage() {
   const { t, loc, lang, setLang, pts } = useI18n();
-  const { points, streak, km, completed, cityId, setCity, reset } = useProgress();
+  const { points, streak, km, completed, cityId, setCity } = useProgress();
   const { user, signOut } = useAuth();
   const { nickname } = useNickname();
   const { isAdmin } = useIsAdmin();
@@ -199,13 +199,6 @@ function ProfilePage() {
         )}
       </div>
 
-      <button
-        type="button"
-        onClick={reset}
-        className="mt-4 flex h-11 w-full items-center justify-center text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-      >
-        {t("profile.reset")}
-      </button>
       <NicknameDialog open={nickOpen} onOpenChange={setNickOpen} />
     </AppShell>
   );

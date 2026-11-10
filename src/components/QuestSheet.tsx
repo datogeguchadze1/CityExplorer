@@ -22,21 +22,19 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
-import { useServerFn } from "@tanstack/react-start";
+import { useQueryClient } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/i18n";
 import { useProgress } from "@/state/progress";
-import { useSubmissions, type SubmissionStatus } from "@/state/submissions";
 import { badges } from "@/data/badges";
-import { prepareImage } from "@/lib/image";
-import { verifyQuestPhoto } from "@/lib/verify.functions";
+import { prepareImage, type Shot } from "@/lib/image";
+import { apiFetch, ApiError, type SubmissionOutcome } from "@/lib/api";
 import type { Quest } from "@/data/quests";
 import { cn } from "@/lib/utils";
 
 type Props = {
   quest: Quest | null;
-  hasLocation: boolean;
   /** Quests still open today (after this one, once it is completed). */
   remaining: number;
   onOpenChange: (open: boolean) => void;
@@ -57,8 +55,6 @@ export const badgeIcons: Record<string, LucideIcon> = {
   legend: Trophy,
 };
 
-type Shot = { dataUrl: string; hash: string };
-
 const KNOWN_CATEGORIES = [
   "landmark",
   "viewpoint",
@@ -73,44 +69,80 @@ const KNOWN_CATEGORIES = [
 const categoryKey = (category: string) =>
   (KNOWN_CATEGORIES.includes(category) ? `cat.${category}` : "cat.other") as "cat.other";
 
-export function QuestSheet({ quest, hasLocation, remaining, onOpenChange }: Props) {
+/** A fresh, accurate position fix taken at the moment of submitting (the server checks it against the place). */
+function currentPosition(): Promise<{ lat: number; lng: number; accuracy: number }> {
+  return new Promise((resolve, reject) => {
+    if (!("geolocation" in navigator)) {
+      reject(new Error("no-geolocation"));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) =>
+        resolve({
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy: pos.coords.accuracy,
+        }),
+      (err) => reject(err),
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+    );
+  });
+}
+
+type Status = "pending" | "approved" | "rejected" | "error";
+
+export function QuestSheet({ quest, remaining, onOpenChange }: Props) {
   const { t, loc, pts } = useI18n();
-  const { completeQuest, completed, points, streak } = useProgress();
-  const { add, update, findDuplicate } = useSubmissions();
-  const verify = useServerFn(verifyQuestPhoto);
+  const { completed } = useProgress();
+  const queryClient = useQueryClient();
 
   const photoRef = useRef<HTMLInputElement | null>(null);
   const selfieRef = useRef<HTMLInputElement | null>(null);
 
   const [photo, setPhoto] = useState<Shot | null>(null);
   const [selfie, setSelfie] = useState<Shot | null>(null);
-  const [status, setStatus] = useState<SubmissionStatus | null>(null);
-  const [verdict, setVerdict] = useState<{
-    summary: string;
-    reasons: string[];
-    flags: string[];
-    confidence: number;
-  } | null>(null);
-  const [reward, setReward] = useState<{ points: number; newBadge?: string | undefined } | null>(
-    null,
-  );
+  const [status, setStatus] = useState<Status | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [outcome, setOutcome] = useState<SubmissionOutcome | null>(null);
+  const [wasDone, setWasDone] = useState(false);
 
   const resetAll = () => {
     setPhoto(null);
     setSelfie(null);
     setStatus(null);
-    setVerdict(null);
-    setReward(null);
+    setMessage(null);
+    setOutcome(null);
+    setWasDone(false);
   };
 
   useEffect(() => {
     if (quest) resetAll();
   }, [quest]);
 
+  // Free the preview pictures when they are replaced or the sheet goes away.
+  useEffect(
+    () => () => {
+      if (photo) URL.revokeObjectURL(photo.previewUrl);
+    },
+    [photo],
+  );
+  useEffect(
+    () => () => {
+      if (selfie) URL.revokeObjectURL(selfie.previewUrl);
+    },
+    [selfie],
+  );
+
   if (!quest) return null;
 
-  const isDone = completed.includes(quest.id);
-  const badge = reward?.newBadge ? badges.find((b) => b.id === reward.newBadge) : undefined;
+  const isDone = wasDone || completed.includes(quest.id) || quest.status === "completed";
+  const badge = outcome
+    ? [...badges]
+        .reverse()
+        .find(
+          (b) => b.requiredPoints <= outcome.pointsTotal && b.requiredPoints > outcome.pointsBefore,
+        )
+    : undefined;
   const BadgeIcon = badge ? (badgeIcons[badge.id] ?? Award) : Award;
 
   const pick = async (file: File | undefined, kind: "photo" | "selfie") => {
@@ -120,55 +152,60 @@ export function QuestSheet({ quest, hasLocation, remaining, onOpenChange }: Prop
     else setSelfie(shot);
   };
 
+  const refresh = () => {
+    // The server has new points, streak, km and a finished quest: reload them.
+    void queryClient.invalidateQueries({ queryKey: ["me"] });
+    void queryClient.invalidateQueries({ queryKey: ["quests-today"] });
+    void queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
+  };
+
   const submit = async () => {
     if (!photo) return;
-    const dup = findDuplicate(photo.hash, quest.id);
-    const id = `${quest.id}-${Date.now()}`;
     setStatus("pending");
-    setVerdict(null);
-    add({
-      id,
-      questId: quest.id,
-      questTitle: loc(quest.title),
-      status: "pending",
-      createdAt: Date.now(),
-      hash: photo.hash,
-      thumb: photo.dataUrl.slice(0, 0) || "",
-      hasSelfie: !!selfie,
-      hasLocation,
-    });
+    setMessage(null);
 
     try {
-      const res = await verify({
-        data: {
-          questTitle: loc(quest.title),
-          questHint: loc(quest.hint),
-          questPlace: loc(quest.place),
-          hasLocation,
-          duplicateHint: !!dup,
-          photo: photo.dataUrl,
-          ...(selfie ? { selfie: selfie.dataUrl } : {}),
-        },
+      // Where the player really is right now: the server decides if it is close enough.
+      let position: Awaited<ReturnType<typeof currentPosition>>;
+      try {
+        position = await currentPosition();
+      } catch {
+        setStatus("error");
+        setMessage(t("verify.noLocation"));
+        return;
+      }
+
+      const form = new FormData();
+      form.append("photo", photo.blob, "photo.jpg");
+      if (selfie) form.append("selfie", selfie.blob, "selfie.jpg");
+      form.append("lat", String(position.lat));
+      form.append("lng", String(position.lng));
+      form.append("accuracy", String(Math.round(position.accuracy)));
+
+      const res = await apiFetch<SubmissionOutcome>(`/api/quests/${quest.id}/submit`, {
+        method: "POST",
+        form,
       });
-      setVerdict(res);
-      setStatus(res.status);
-      update(id, {
-        status: res.status,
-        confidence: res.confidence,
-        summary: res.summary,
-        reasons: res.reasons,
-        flags: res.flags,
-      });
-      if (res.status === "approved" && !isDone) setReward(completeQuest(quest));
-    } catch {
+      setOutcome(res);
+      if (res.status === "approved") {
+        setStatus("approved");
+        setWasDone(true);
+        refresh();
+      } else {
+        setStatus("rejected");
+        setMessage(res.message);
+        if (res.reason === "already_done") refresh();
+      }
+    } catch (error) {
       setStatus("error");
-      update(id, { status: "error", summary: t("verify.errorBody") });
+      setMessage(error instanceof ApiError ? error.message : t("verify.errorBody"));
     }
   };
 
   const retry = () => {
     setStatus(null);
-    setVerdict(null);
+    setMessage(null);
+    setOutcome(null);
     setPhoto(null);
     setSelfie(null);
   };
@@ -194,22 +231,28 @@ export function QuestSheet({ quest, hasLocation, remaining, onOpenChange }: Prop
             <div className="mt-6 w-full rounded-2xl border border-border bg-secondary/50 p-5">
               <p className="text-sm font-medium text-muted-foreground">{t("verify.earned")}</p>
               <p className="mt-1 font-display text-5xl font-bold leading-none text-primary">
-                +{reward?.points ?? quest.points}{" "}
+                +{outcome?.pointsAwarded ?? quest.points}{" "}
                 <span className="text-xl font-semibold text-foreground">
-                  {t((reward?.points ?? quest.points) === 1 ? "common.point" : "common.points")}
+                  {t(
+                    (outcome?.pointsAwarded ?? quest.points) === 1
+                      ? "common.point"
+                      : "common.points",
+                  )}
                 </span>
               </p>
               <div className="my-4 h-px bg-border" />
               <dl className="grid grid-cols-2 gap-3 text-left">
                 <div>
                   <dt className="text-[13px] text-muted-foreground">{t("profile.totalPoints")}</dt>
-                  <dd className="mt-0.5 font-display text-xl font-bold">{pts(points)}</dd>
+                  <dd className="mt-0.5 font-display text-xl font-bold">
+                    {pts(outcome?.pointsTotal ?? 0)}
+                  </dd>
                 </div>
                 <div>
                   <dt className="text-[13px] text-muted-foreground">{t("common.streak")}</dt>
                   <dd className="mt-0.5 flex items-center gap-1.5 font-display text-xl font-bold">
                     <Flame className="size-5 text-primary" aria-hidden />
-                    {streak} {t(streak === 1 ? "common.day" : "common.days")}
+                    {outcome?.streak ?? 0} {t(outcome?.streak === 1 ? "common.day" : "common.days")}
                   </dd>
                 </div>
               </dl>
@@ -259,9 +302,7 @@ export function QuestSheet({ quest, hasLocation, remaining, onOpenChange }: Prop
   const tone =
     status === "rejected"
       ? "border-hard/50 bg-hard/10 text-hard"
-      : status === "review"
-        ? "border-medium/50 bg-medium/10 text-medium"
-        : "border-border bg-secondary/50 text-muted-foreground";
+      : "border-medium/50 bg-medium/10 text-medium";
 
   return (
     <Dialog open={!!quest} onOpenChange={onOpenChange}>
@@ -359,7 +400,7 @@ export function QuestSheet({ quest, hasLocation, remaining, onOpenChange }: Prop
                 {t("verify.cameraOnly")}
               </p>
 
-              {(status === "rejected" || status === "review" || status === "error") && (
+              {(status === "rejected" || status === "error") && (
                 <div className={cn("mt-4 rounded-2xl border p-4", tone)}>
                   <p className="flex items-center gap-2 text-sm font-bold">
                     {status === "rejected" ? (
@@ -367,22 +408,11 @@ export function QuestSheet({ quest, hasLocation, remaining, onOpenChange }: Prop
                     ) : (
                       <ShieldAlert className="size-4" aria-hidden />
                     )}
-                    {status === "rejected"
-                      ? t("verify.rejected")
-                      : status === "review"
-                        ? t("verify.review")
-                        : t("verify.errorTitle")}
+                    {status === "rejected" ? t("verify.rejected") : t("verify.errorTitle")}
                   </p>
                   <p className="mt-1.5 text-sm leading-relaxed text-foreground/85">
-                    {verdict?.summary ?? t("verify.errorBody")}
+                    {message ?? t("verify.errorBody")}
                   </p>
-                  {verdict?.reasons?.length ? (
-                    <ul className="mt-2 space-y-1 text-sm text-foreground/75">
-                      {verdict.reasons.map((r) => (
-                        <li key={r}>• {r}</li>
-                      ))}
-                    </ul>
-                  ) : null}
                 </div>
               )}
 
@@ -447,7 +477,7 @@ function ShotTile({
       )}
     >
       {shot ? (
-        <img src={shot.dataUrl} alt={label} className="size-full object-cover" />
+        <img src={shot.previewUrl} alt={label} className="size-full object-cover" />
       ) : (
         <span className="flex size-full flex-col items-center justify-center gap-1.5 px-2 text-center">
           <Icon

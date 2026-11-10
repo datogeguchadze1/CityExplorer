@@ -271,7 +271,6 @@ function TodayPage() {
 
       <QuestSheet
         quest={selected}
-        hasLocation={hasLocation}
         remaining={quests.length - doneCount}
         onOpenChange={(o) => !o && setSelected(null)}
       />

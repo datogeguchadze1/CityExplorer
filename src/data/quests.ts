@@ -20,7 +20,7 @@ export type Quest = {
   category: string;
   /** How close (meters) the player must be for a photo to count. */
   radiusMeters: number;
-  /** What the server says; the app also tracks finished quests locally, see useProgress().completed. */
+  /** What the server says (it becomes completed when a photo is approved). */
   status: "open" | "completed";
   source: "curated" | "osm";
 };

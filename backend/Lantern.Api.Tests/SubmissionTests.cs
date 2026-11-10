@@ -633,3 +633,55 @@ public class SubmissionRateLimitTests(RateLimitFactory factory) : IClassFixture<
         Assert.Equal(HttpStatusCode.BadRequest, (await other.Client.PostAsync(url, Body())).StatusCode);
     }
 }
+
+/// <summary>Development mode: no AI key, GPS-only switched on, real disk store (in a temp folder).</summary>
+public class GpsOnlyFactory : LanternFactory
+{
+    private readonly string _photos = Path.Combine(Path.GetTempPath(), $"lantern-photos-{Guid.NewGuid():N}");
+
+    protected override Dictionary<string, string?> ExtraSettings() => new()
+    {
+        ["Verification:AllowGpsOnly"] = "true",
+        ["Anthropic:ApiKey"] = "",
+        ["Storage:PhotosPath"] = _photos,
+    };
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if (disposing && Directory.Exists(_photos)) Directory.Delete(_photos, recursive: true);
+    }
+}
+
+public class GpsOnlyTests(GpsOnlyFactory factory) : IClassFixture<GpsOnlyFactory>
+{
+    [Fact]
+    public async Task Without_an_AI_key_a_photo_at_the_spot_is_accepted_in_development_mode()
+    {
+        factory.Clock.SetUtcNow(DateTimeOffset.Parse("2026-11-10T08:00:00Z"));
+        await factory.WithDbAsync(async db =>
+        {
+            db.Places.Add(new Place { Source = PlaceSource.Curated, TitleEn = "A", TitleKa = "A", Lat = -33.002, Lng = 70.0, IsActive = true });
+            await db.SaveChangesAsync();
+        });
+        var player = await factory.RegisterAsync();
+        var quest = (await player.Client.GetFromJsonAsync<TodayQuestsResponse>("/api/quests/today?lat=-33&lng=70"))!.Quests.Single();
+        var form = new MultipartFormDataContent
+        {
+            { new ByteArrayContent(TestImages.Jpeg(701)), "photo", "p.jpg" },
+            { new StringContent("-33.002"), "lat" },
+            { new StringContent("70"), "lng" },
+            { new StringContent("10"), "accuracy" },
+        };
+
+        var response = await player.Client.PostAsync($"/api/quests/{quest.Id}/submit", form);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var outcome = (await response.Content.ReadFromJsonAsync<SubmissionOutcome>())!;
+        Assert.Equal("approved", outcome.Status);
+        Assert.Equal(1, (await player.Client.GetMeAsync()).Points);
+
+        var photo = await player.Client.GetAsync($"/api/submissions/{outcome.SubmissionId}/photo");
+        Assert.Equal(HttpStatusCode.OK, photo.StatusCode); // really stored on disk and readable back
+    }
+}

@@ -37,6 +37,10 @@ const dict = {
   "verify.earned": { ka: "მიიღე", en: "You earned" },
   "verify.newBadge": { ka: "ახალი ბეიჯი!", en: "New badge!" },
   "verify.errorTitle": { ka: "შეცდომა", en: "Something went wrong" },
+  "verify.noLocation": {
+    ka: "ვერ დავადგინეთ შენი მდებარეობა. ჩართე ლოკაცია და სცადე თავიდან.",
+    en: "We couldn't get your location. Turn on location for this site and try again.",
+  },
   "verify.errorBody": {
     ka: "ვერ შევამოწმეთ ფოტო. სცადე თავიდან.",
     en: "We couldn't check your photo. Please try again.",
@@ -63,7 +67,6 @@ const dict = {
   "profile.distance": { ka: "გავლილი კმ", en: "Km walked" },
   "profile.badges": { ka: "ბეიჯები", en: "Badges" },
   "profile.language": { ka: "ენა", en: "Language" },
-  "profile.reset": { ka: "პროგრესის განულება", en: "Reset progress" },
 
   "exp.title": { ka: "ტურები", en: "Tours" },
 

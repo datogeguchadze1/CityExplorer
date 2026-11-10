@@ -13,7 +13,6 @@ import appCss from "../styles.css?url";
 import { I18nProvider } from "@/i18n";
 import { ProgressProvider } from "@/state/progress";
 import { AuthProvider } from "@/state/auth";
-import { SubmissionsProvider } from "@/state/submissions";
 
 function NotFoundComponent() {
   return (
@@ -132,10 +131,8 @@ function RootComponent() {
       <I18nProvider>
         <AuthProvider>
           <ProgressProvider>
-            <SubmissionsProvider>
-              {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-              <Outlet />
-            </SubmissionsProvider>
+            {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+            <Outlet />
           </ProgressProvider>
         </AuthProvider>
       </I18nProvider>

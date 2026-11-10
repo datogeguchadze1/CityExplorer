@@ -57,7 +57,7 @@ public sealed class GpsOnlyPhotoVerifier : IPhotoVerifier
     public string Name => VerifierName;
 
     public Task<PhotoVerdict> VerifyAsync(PhotoCheck check, CancellationToken ct = default) =>
-        Task.FromResult(new PhotoVerdict(true, 50, "Accepted on location only (no AI check configured).", VerifierName));
+        Task.FromResult(new PhotoVerdict(true, 100, "Accepted on location only (no AI check configured).", VerifierName));
 }
 
 /// <summary>Used when no AI key is set and GPS-only mode is off: every check says "not set up" instead of letting photos through.</summary>
