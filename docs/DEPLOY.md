@@ -13,6 +13,27 @@ phone / browser ── https ──> Azure App Service (Linux, .NET 10)
                                └─ Application Insights (logs, errors)
 ```
 
+## Zero-cost route (what was actually used)
+
+```
+./infra/provision.ps1 -Name lanternquest -Location swedencentral -Sku F1 -FreeOnly -Yes
+./infra/deploy.ps1 -Name lanternquest
+```
+
+`-Sku F1` is the permanently free web app plan (sleeps when idle, about 60 CPU minutes a day, first request after a pause takes about
+half a minute); `-FreeOnly` makes the script stop instead of ever creating a paid database. Lessons from the first real run:
+
+* **Region:** a new subscription can be refused in some regions. West Europe refused new SQL servers ("not accepting new
+  customers"), and Germany West Central / North Europe had no free-plan web app quota. **Sweden Central worked** for everything.
+  To probe a region: `az appservice plan create -g <rg> -n probe -l <region> --is-linux --sku F1`, then delete the probe.
+* **Windows PowerShell 5.1** treats any text a program writes to stderr (warnings from Vite, "resource not found" answers from `az`)
+  as an error when `$ErrorActionPreference = 'Stop'`; the scripts use `Invoke-Az`, `Invoke-AzTry` and `Invoke-Native` for that.
+* **Zip files built in Windows PowerShell store `\` in folder paths** and the Linux web app then sees one odd file name; `deploy.ps1`
+  builds the zip entry by entry with `/`.
+* The app only looks for its website files at start-up, so the deploy script restarts it after uploading.
+* Basic-auth file access (Kudu) is off on new apps; to look inside the app use a bearer token:
+  `az account get-access-token --resource https://management.azure.com/` against `https://<name>.scm.azurewebsites.net/api/vfs/site/wwwroot/`.
+
 ## Cost (typical)
 
 | Part | Cost |

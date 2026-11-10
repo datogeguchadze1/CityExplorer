@@ -19,7 +19,11 @@ param(
   [string] $Location = 'westeurope',
   # B1 is the smallest plan with "always on" (about 13 USD a month). F1 is free but sleeps and is slow.
   [ValidateSet('F1', 'B1', 'B2')] [string] $Sku = 'B1',
-  [string] $SqlAdmin = 'lanternadmin'
+  [string] $SqlAdmin = 'lanternadmin',
+  # Skip the "Continue? yes/no" question (used when someone already said yes).
+  [switch] $Yes,
+  # Never create anything that costs money: if the free database offer is not available, stop instead of using a paid one.
+  [switch] $FreeOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -32,6 +36,18 @@ function Invoke-Az {
   $out = & az @args --only-show-errors -o json 2>&1
   if ($LASTEXITCODE -ne 0) { throw "az $($args -join ' ') failed:`n$out" }
   if ($out) { return ($out | Out-String | ConvertFrom-Json) }
+}
+
+function Invoke-AzTry {
+  # Like Invoke-Az but never throws: for questions whose honest answer may be "no" (does it exist yet? is the offer available?).
+  # Windows PowerShell turns any text a program writes to stderr into an error when ErrorActionPreference is Stop, so relax it here.
+  $old = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try {
+    $out = & az @args --only-show-errors -o json 2>&1 | ForEach-Object { "$_" }
+    $ok = ($LASTEXITCODE -eq 0)
+  } finally { $ErrorActionPreference = $old }
+  return [pscustomobject]@{ Ok = $ok; Text = ($out -join "`n") }
 }
 
 function New-RandomSecret([int] $Bytes) {
@@ -60,8 +76,10 @@ Write-Host ""
 Write-Host "This creates (roughly): web app plan $Sku, an Azure SQL database (free offer if your subscription still has it,"
 Write-Host "otherwise Basic at about 5 USD/month), a storage account for photos and Application Insights."
 Write-Host "Typical total: 15-20 USD a month on B1. Delete everything any time with: az group delete -n rg-$Name"
-$answer = Read-Host "Continue? (yes/no)"
-if ($answer -ne 'yes') { Write-Host 'Stopped. Nothing was created.'; return }
+if (-not $Yes) {
+  $answer = Read-Host "Continue? (yes/no)"
+  if ($answer -ne 'yes') { Write-Host 'Stopped. Nothing was created.'; return }
+}
 
 # ---------- 1. secrets from this machine ----------
 $secrets = @{}
@@ -94,7 +112,7 @@ Invoke-Az group create -n $rg -l $Location | Out-Null
 # ---------- 4. database ----------
 Write-Host "[2/7] Database (this takes a minute or two)" -ForegroundColor Cyan
 $sqlPassword = New-SqlPassword
-$existingServer = & az sql server show -g $rg -n $sqlServer --only-show-errors 2>$null
+$existingServer = (Invoke-AzTry sql server show -g $rg -n $sqlServer).Ok
 if (-not $existingServer) {
   Invoke-Az sql server create -g $rg -n $sqlServer -l $Location --admin-user $SqlAdmin --admin-password $sqlPassword --minimal-tls-version 1.2 | Out-Null
 } else {
@@ -102,11 +120,15 @@ if (-not $existingServer) {
   Invoke-Az sql server update -g $rg -n $sqlServer --admin-password $sqlPassword | Out-Null
 }
 Invoke-Az sql server firewall-rule create -g $rg -s $sqlServer -n AllowAzureServices --start-ip-address 0.0.0.0 --end-ip-address 0.0.0.0 | Out-Null
-$dbExists = & az sql db show -g $rg -s $sqlServer -n $db --only-show-errors 2>$null
+$dbExists = (Invoke-AzTry sql db show -g $rg -s $sqlServer -n $db).Ok
 if (-not $dbExists) {
-  & az sql db create -g $rg -s $sqlServer -n $db --edition GeneralPurpose --family Gen5 --capacity 2 --compute-model Serverless `
-      --min-capacity 0.5 --auto-pause-delay 60 --backup-storage-redundancy Local --use-free-limit --free-limit-exhaustion-behavior AutoPause --only-show-errors 2>&1 | Out-Null
-  if ($LASTEXITCODE -ne 0) {
+  $created = Invoke-AzTry sql db create -g $rg -s $sqlServer -n $db --edition GeneralPurpose --family Gen5 --capacity 2 --compute-model Serverless `
+      --min-capacity 0.5 --auto-pause-delay 60 --backup-storage-redundancy Local --use-free-limit --free-limit-exhaustion-behavior AutoPause
+  if (-not $created.Ok) {
+    Write-Host "The free database was not created. Azure said:`n$($created.Text)" -ForegroundColor Yellow
+    if ($FreeOnly) {
+      throw 'The free database offer is not available for this subscription or region, and -FreeOnly is set, so nothing paid was created. Try another -Location, or run without -FreeOnly to use a Basic database (about 5 USD/month).'
+    }
     Write-Warning 'The free database offer is not available here; creating a Basic database (about 5 USD/month) instead.'
     Invoke-Az sql db create -g $rg -s $sqlServer -n $db --edition Basic --capacity 5 --backup-storage-redundancy Local | Out-Null
   }
@@ -130,7 +152,7 @@ $insights = Invoke-Az monitor app-insights component create --app $ai -g $rg -l 
 # ---------- 7. web app ----------
 Write-Host "[5/7] Web app" -ForegroundColor Cyan
 Invoke-Az appservice plan create -g $rg -n $plan -l $Location --is-linux --sku $Sku | Out-Null
-$appExists = & az webapp show -g $rg -n $Name --only-show-errors 2>$null
+$appExists = (Invoke-AzTry webapp show -g $rg -n $Name).Ok
 if (-not $appExists) {
   Invoke-Az webapp create -g $rg -p $plan -n $Name --runtime 'DOTNETCORE:10.0' | Out-Null
 }
@@ -138,12 +160,17 @@ Invoke-Az webapp update -g $rg -n $Name --https-only true | Out-Null
 Invoke-Az webapp config set -g $rg -n $Name --always-on ($Sku -ne 'F1').ToString().ToLower() --http20-enabled true `
   --min-tls-version 1.2 --ftps-state Disabled | Out-Null
 $appId = (Invoke-Az webapp show -g $rg -n $Name).id
-Invoke-Az resource update --ids "$appId/config/web" --set properties.healthCheckPath=/health/ready | Out-Null
+try {
+  Invoke-Az resource update --ids "$appId/config/web" --set properties.healthCheckPath=/health/ready | Out-Null
+} catch {
+  Write-Warning "Could not set the health check (the free plan may not support it): $($_.Exception.Message.Split("`n")[0])"
+}
 
 Write-Host "[6/7] Letting the web app use photo storage (no keys, its own identity)" -ForegroundColor Cyan
 $principal = (Invoke-Az webapp identity assign -g $rg -n $Name).principalId
-& az role assignment create --assignee-object-id $principal --assignee-principal-type ServicePrincipal `
-    --role 'Storage Blob Data Contributor' --scope $storageId --only-show-errors 2>&1 | Out-Null
+$role = Invoke-AzTry role assignment create --assignee-object-id $principal --assignee-principal-type ServicePrincipal `
+    --role 'Storage Blob Data Contributor' --scope $storageId
+if (-not $role.Ok -and $role.Text -notmatch 'already exists') { throw "Could not give the web app access to photo storage:`n$($role.Text)" }
 
 # ---------- 8. settings ----------
 Write-Host "[7/7] Settings" -ForegroundColor Cyan
@@ -157,7 +184,8 @@ $settings = [ordered]@{
   'APPLICATIONINSIGHTS_CONNECTION_STRING'    = $insights.connectionString
 }
 # Keep the signing key the same on a re-run, otherwise everyone would be signed out.
-$current = & az webapp config appsettings list -g $rg -n $Name --only-show-errors -o json 2>$null | Out-String | ConvertFrom-Json
+$listed = Invoke-AzTry webapp config appsettings list -g $rg -n $Name
+$current = if ($listed.Ok -and $listed.Text) { $listed.Text | ConvertFrom-Json } else { $null }
 if ($current) {
   $old = $current | Where-Object { $_.name -eq 'Jwt__Key' } | Select-Object -First 1
   if ($old) { $settings['Jwt__Key'] = $old.value }

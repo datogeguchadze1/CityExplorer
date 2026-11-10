@@ -24,26 +24,45 @@ $zip = "$publish.zip"
 
 function Step($text) { Write-Host "`n$text" -ForegroundColor Cyan }
 
+# Runs a program and fails only if it exits with an error code. Windows PowerShell would otherwise treat any warning text a program
+# prints (Vite and npm print some) as a crash.
+function Invoke-Native([string] $Description, [scriptblock] $Command) {
+  $old = $ErrorActionPreference
+  $ErrorActionPreference = 'Continue'
+  try { & $Command 2>&1 | ForEach-Object { Write-Host $_ } } finally { $ErrorActionPreference = $old }
+  if ($LASTEXITCODE -ne 0) { throw "$Description failed (exit code $LASTEXITCODE)" }
+}
+
 Push-Location $repo
 try {
   if (-not $SkipWebsite) {
     Step '[1/4] Building the website'
-    if (-not (Test-Path node_modules)) { npm ci; if ($LASTEXITCODE -ne 0) { throw 'npm ci failed' } }
-    npm run build:web
-    if ($LASTEXITCODE -ne 0) { throw 'The website build failed' }
+    if (-not (Test-Path node_modules)) { Invoke-Native 'npm ci' { npm ci } }
+    Invoke-Native 'The website build' { npm run build:web }
   }
 
   Step '[2/4] Publishing the API (Release, Linux)'
-  dotnet publish backend/Lantern.Api --configuration Release --runtime linux-x64 --self-contained false --output $publish
-  if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed' }
+  Invoke-Native 'dotnet publish' { dotnet publish backend/Lantern.Api --configuration Release --runtime linux-x64 --self-contained false --output $publish }
   if (-not (Test-Path (Join-Path $publish 'wwwroot/_shell.html'))) { throw 'The website is missing from the publish folder. Run without -SkipWebsite.' }
 
   Step '[3/4] Packing and uploading'
+  Add-Type -AssemblyName System.IO.Compression
   Add-Type -AssemblyName System.IO.Compression.FileSystem
   if (Test-Path $zip) { Remove-Item $zip -Force }
-  [IO.Compression.ZipFile]::CreateFromDirectory($publish, $zip, [IO.Compression.CompressionLevel]::Optimal, $false)
-  az webapp deploy -g $rg -n $Name --src-path $zip --type zip --only-show-errors
-  if ($LASTEXITCODE -ne 0) { throw 'az webapp deploy failed' }
+  # Built entry by entry with "/" in the paths. Windows PowerShell's one-line zip writes "\" and the Linux web app would then
+  # treat "wwwroot\assets\app.js" as one odd file name instead of a folder.
+  $archive = [IO.Compression.ZipFile]::Open($zip, [IO.Compression.ZipArchiveMode]::Create)
+  try {
+    $root = (Resolve-Path $publish).Path.TrimEnd('\')
+    foreach ($file in Get-ChildItem -Path $root -Recurse -File) {
+      $entry = $file.FullName.Substring($root.Length).TrimStart('\') -replace '\\', '/'
+      [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $entry, [IO.Compression.CompressionLevel]::Optimal)
+    }
+  } finally { $archive.Dispose() }
+  Invoke-Native 'az webapp deploy' { az webapp deploy -g $rg -n $Name --src-path $zip --type zip --only-show-errors }
+
+  # The running app only looks for its website files when it starts, so restart it to pick up the new ones.
+  az webapp restart -g $rg -n $Name --only-show-errors | Out-Null
 
   Step '[4/4] Waiting for the app to start (the database may be waking up, this can take a minute)'
   $ready = $false
