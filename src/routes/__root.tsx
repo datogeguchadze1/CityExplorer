@@ -95,6 +95,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
+    // Chrome offers "install this app" ONCE, early, soon after the page loads. This tiny script runs before anything else and keeps
+    // that offer (window.__installPrompt) so the Profile page can use it later, however long after loading the player opens it.
+    scripts: [
+      {
+        children: `window.addEventListener("beforeinstallprompt",function(e){e.preventDefault();window.__installPrompt=e;window.dispatchEvent(new Event("lantern-install"))});window.addEventListener("appinstalled",function(){window.__installPrompt=null;window.dispatchEvent(new Event("lantern-install"))});`,
+      },
+    ],
     links: [
       {
         rel: "stylesheet",

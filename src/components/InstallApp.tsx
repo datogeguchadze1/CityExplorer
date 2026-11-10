@@ -8,6 +8,13 @@ type InstallPrompt = Event & {
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };
 
+declare global {
+  interface Window {
+    /** The install offer, kept by the small script in the page head (see __root.tsx). */
+    __installPrompt?: InstallPrompt | null;
+  }
+}
+
 function isStandalone() {
   return (
     window.matchMedia("(display-mode: standalone)").matches ||
@@ -31,20 +38,14 @@ export function InstallApp() {
     // iPads report as Macs now; touch support tells them apart.
     setIos(/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1));
 
-    const onPrompt = (event: Event) => {
-      event.preventDefault(); // keep the offer for our own button
-      setPrompt(event as InstallPrompt);
+    // The offer may already have arrived (it comes once, early), and may change later (after installing).
+    const sync = () => {
+      setPrompt(window.__installPrompt ?? null);
+      if (!window.__installPrompt && isStandalone()) setInstalled(true);
     };
-    const onInstalled = () => {
-      setInstalled(true);
-      setPrompt(null);
-    };
-    window.addEventListener("beforeinstallprompt", onPrompt);
-    window.addEventListener("appinstalled", onInstalled);
-    return () => {
-      window.removeEventListener("beforeinstallprompt", onPrompt);
-      window.removeEventListener("appinstalled", onInstalled);
-    };
+    sync();
+    window.addEventListener("lantern-install", sync);
+    return () => window.removeEventListener("lantern-install", sync);
   }, []);
 
   if (installed) return null;
@@ -59,7 +60,11 @@ export function InstallApp() {
             type="button"
             onClick={() => {
               void prompt.prompt();
-              void prompt.userChoice.then(() => setPrompt(null));
+              // The offer can be used once; after the choice it is gone either way.
+              void prompt.userChoice.then(() => {
+                window.__installPrompt = null;
+                setPrompt(null);
+              });
             }}
             className="mt-3 inline-flex h-11 items-center gap-2 rounded-xl bg-primary px-4 text-[15px] font-semibold text-primary-foreground"
           >
