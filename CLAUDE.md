@@ -12,7 +12,8 @@ Gamified city-exploration web app, Tbilisi only for now (Rustavi and Batumi were
 
 - `npm run dev` — frontend dev server (picks the next free port if 3000 is taken; the API allows 3000 and 3001 via `Cors:Origins`)
 - `npm run dev:api` — the API on http://localhost:5080 (creates/migrates the `Lantern` database in LocalDB on startup in Development)
-- `npm run test:api` — backend integration tests (279 tests, each class uses a throwaway `Lantern_Test_<guid>` LocalDB database that is deleted afterwards)
+- `npm run test:api` — backend integration tests (301 tests, each class uses a throwaway `Lantern_Test_<guid>` LocalDB database that is deleted afterwards)
+- `npm run build:web` — builds the website as a static single-page app (`SPA_BUILD=1`) and copies it to `backend/Lantern.Api/wwwroot` (git-ignored); `VITE_API_URL` is empty there so the site talks to the address it is served from
 - `npm run lint` — should report 0 errors (11 harmless fast-refresh warnings are expected)
 - `npx tsc --noEmit` — type check
 - New migration: `dotnet tool run dotnet-ef migrations add <Name> --project backend/Lantern.Api --output-dir Data/Migrations` (run `dotnet tool restore` once on a new machine)
@@ -46,6 +47,14 @@ Gamified city-exploration web app, Tbilisi only for now (Rustavi and Batumi were
 - `Domain/Rules.cs`: cities (centres and bounding boxes), nickname and quest-id rules. Keep `Cities.All` in sync with `src/data/cities.ts`. `Domain/Geo.cs`: haversine distance, bounding box, `GeorgiaTime`.
 - JwtBearer is the DEFAULT auth scheme so unauthenticated calls get 401 (not a login redirect). Tests assert exact status codes.
 
+## Deployment (M6)
+
+- Production = ONE Azure App Service (Linux, .NET 10) serving the API and the website (`wwwroot`, the SPA shell is `_shell.html`; unknown non-file paths fall back to it, unknown `/api/*` and missing files are 404). Same origin means cookies work on iPhone with no custom domain and no CORS. The API's own address is always an allowed origin for the refresh/logout origin check and the Google return URL.
+- `docs/DEPLOY.md` is the step by step; `infra/provision.ps1` creates resource group, Azure SQL (free offer, else Basic), storage (private container `photos`, the app uses its managed identity with role Storage Blob Data Contributor), Application Insights and the app + settings (secrets are read from local user-secrets, a fresh `Jwt__Key` is generated); `infra/deploy.ps1` builds, publishes (`linux-x64`) and zip-deploys. `.github/workflows/ci.yml` runs tests (SQL Server container via `LANTERN_TEST_SQL`) and website checks; `deploy.yml` is manual (publish-profile secret).
+- Production behaviour (`appsettings.Production.json`): migrations run at startup, email confirmation + invite codes required, GPS-only photo mode off, `Storage:Provider=AzureBlob`. Forwarded headers (`Hosting:ForwardLimit`, 1) give the real client IP and https; ASP.NET data-protection keys live in the database (`DataProtectionKeys`); health `/health` and `/health/ready`; security headers; only static website files are compressed; Application Insights is on when `APPLICATIONINSIGHTS_CONNECTION_STRING` is set. The owner's `Admin:Email` may register without an invite code.
+- Image handling uses SkiaSharp (MIT). SixLabors ImageSharp was removed because its Release builds need a license key.
+- Not verified yet: nothing has run on Azure itself (the scripts parse and the Linux publish works, but no Azure CLI was available). Brevo must allow the web app's outbound IPs.
+
 ## Frontend wiring
 
 - `src/lib/api.ts`: `apiFetch` (sends the session cookie, keeps the access token in memory only, never in storage; on a 401 it calls `refreshSession()` once and retries), `ApiError`. `VITE_API_URL` in `.env` (default http://localhost:5080).
@@ -65,7 +74,7 @@ Gamified city-exploration web app, Tbilisi only for now (Rustavi and Batumi were
 
 - Verified end to end in a real browser against the real API and LocalDB: sign up, complete a quest with a photo, choose a nickname, ranking, sign out and back in.
 - Google sign-in is wired and tested up to the redirect, but has not been run against real Google credentials.
-- Roadmap to a closed beta: M0 (honesty cleanup), M1 (real places + server-chosen daily quests + admin + OSM import) and M2 (server-side GPS + photo check + scoring; verified in a real browser with spoofed GPS: too far rejected, at the spot approved, reused photo caught) are done. M3 is in progress: email confirmation + password reset + SMTP sender + auth rate limit are done and verified in a real browser. M3 is complete (email, invite codes, cookie sessions, export/delete, privacy/terms drafts). M4 is done too (Tbilisi-only week, season and all-time rankings from completions, admin-managed seasons). M5 is done in code (curated Tbilisi content + tours; needs the owner's review of places and a native Georgian review). Next: M6 Azure deploy, M7 PWA for phones.
+- Roadmap to a closed beta: M0 (honesty cleanup), M1 (real places + server-chosen daily quests + admin + OSM import) and M2 (server-side GPS + photo check + scoring; verified in a real browser with spoofed GPS: too far rejected, at the spot approved, reused photo caught) are done. M3 is in progress: email confirmation + password reset + SMTP sender + auth rate limit are done and verified in a real browser. M3 is complete (email, invite codes, cookie sessions, export/delete, privacy/terms drafts). M4 is done too (Tbilisi-only week, season and all-time rankings from completions, admin-managed seasons). M5 is done in code (curated Tbilisi content + tours; needs the owner's review of places and a native Georgian review). M6 code and scripts are ready (see Deployment); the actual Azure run is pending. Next: finish M6 (run provision/deploy), M7 PWA for phones.
 - The live AI check has not been run yet (needs `dotnet user-secrets set "Anthropic:ApiKey" "..."`); until then dev mode accepts any photo taken within range. Tune `Verification:MinConfidence`/model with a few real and bad photos once a key exists.
 - Quest titles come from OpenStreetMap names: when a place has no English name the Georgian name shows in the English UI.
 - Not done yet: deployment-level hardening (persist ASP.NET data-protection keys, https, Azure), a real Georgian review of the new auth/legal texts, the Google callback invite path has no automated test, and the e2e browser scripts used so far live outside the repo.

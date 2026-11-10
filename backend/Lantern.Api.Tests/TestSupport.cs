@@ -40,6 +40,15 @@ public class LanternFactory : WebApplicationFactory<Program>
     /// <summary>Errors the API logged while handling requests (otherwise a failure only shows as a bare 500).</summary>
     public ErrorLog ServerErrors { get; } = new();
 
+    /// <summary>
+    /// LocalDB on a Windows machine by default. In the build pipeline (Linux, no LocalDB) set LANTERN_TEST_SQL to a connection
+    /// string for a SQL Server without a database name, e.g. "Server=localhost,1433;User Id=sa;Password=...;TrustServerCertificate=True".
+    /// </summary>
+    private static string ConnectionString(string database) =>
+        Environment.GetEnvironmentVariable("LANTERN_TEST_SQL") is { Length: > 0 } server
+            ? $"{server.TrimEnd(';')};Database={database};MultipleActiveResultSets=True"
+            : $"Server=(localdb)\\MSSQLLocalDB;Database={database};Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=True";
+
     // An empty folder, so tests never depend on a website build that happens to sit in the API's wwwroot.
     private readonly string _emptySite = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"lantern-empty-site-{Guid.NewGuid():N}")).FullName;
 
@@ -63,8 +72,7 @@ public class LanternFactory : WebApplicationFactory<Program>
         {
             var settings = new Dictionary<string, string?>
             {
-                ["ConnectionStrings:Default"] =
-                    $"Server=(localdb)\\MSSQLLocalDB;Database={_database};Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=True",
+                ["ConnectionStrings:Default"] = ConnectionString(_database),
                 ["Database:MigrateOnStartup"] = "true",
                 ["Jwt:Key"] = TestJwtKey,
                 ["Cors:Origins:0"] = AllowedOrigin,
