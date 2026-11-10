@@ -66,6 +66,10 @@ builder.Services
     {
         options.SignInScheme = AuthEndpoints.ExternalScheme;
         options.CallbackPath = "/signin-google";
+        // Google returns the player with a top-level GET, which SameSite=Lax allows. The default (None + Secure)
+        // is dropped by some browsers over plain http, which would break sign-in with "Correlation failed".
+        options.CorrelationCookie.SameSite = SameSiteMode.Lax;
+        options.CorrelationCookie.SecurePolicy = CookieSecurePolicy.SameAsRequest;
         // Placeholders so the handler can always be created; real values are applied below when configured.
         // /api/auth/google refuses to start the flow while the real ClientId is missing.
         options.ClientId = "not-configured";
