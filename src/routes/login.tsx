@@ -194,7 +194,8 @@ function LoginPage() {
                 placeholder="XXXX-XXXX"
                 value={invite}
                 onChange={(e) => setInvite(e.target.value)}
-                required
+                // Not "required" in the browser: the server decides (the owner's own address needs no code), and a missing
+                // code for anyone else comes back as a clear message instead of a browser bubble that is easy to miss.
                 className={cn(field, "font-mono uppercase tracking-widest")}
               />
               <p className="mt-1.5 text-[13px] text-muted-foreground">{t("auth.inviteHint")}</p>
