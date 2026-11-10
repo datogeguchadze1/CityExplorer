@@ -37,6 +37,9 @@ public class Place
 
     public bool IsActive { get; set; } = true;
 
+    /// <summary>Set for the hand-written places loaded from the curated content file; lets the loader update them later.</summary>
+    public string? SeedKey { get; set; }
+
     /// <summary>True once an admin has edited an imported place; the OpenStreetMap import then leaves it alone.</summary>
     public bool EditedByAdmin { get; set; }
 

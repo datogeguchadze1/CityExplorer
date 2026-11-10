@@ -63,6 +63,7 @@ builder.Services.TryAddSingleton(TimeProvider.System); // tests replace this to 
 builder.Services.AddScoped<QuestService>();
 builder.Services.AddScoped<InviteService>();
 builder.Services.AddScoped<LeaderboardService>();
+builder.Services.AddScoped<ContentSeeder>();
 builder.Services.AddScoped<RefreshService>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddOptions<RetentionOptions>().Bind(builder.Configuration.GetSection("Retention"));
@@ -225,6 +226,7 @@ app.MapQuestEndpoints();
 app.MapSubmissionEndpoints();
 app.MapAdminEndpoints();
 app.MapLeaderboardEndpoints();
+app.MapTourEndpoints();
 
 app.Run();
 

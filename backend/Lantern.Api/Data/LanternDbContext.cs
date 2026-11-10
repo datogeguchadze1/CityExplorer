@@ -16,6 +16,8 @@ public class LanternDbContext(DbContextOptions<LanternDbContext> options)
     public DbSet<InviteCode> InviteCodes => Set<InviteCode>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Season> Seasons => Set<Season>();
+    public DbSet<Tour> Tours => Set<Tour>();
+    public DbSet<TourStop> TourStops => Set<TourStop>();
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -37,8 +39,30 @@ public class LanternDbContext(DbContextOptions<LanternDbContext> options)
             e.Property(p => p.Category).HasMaxLength(32).IsRequired();
             // An OpenStreetMap element is imported once; curated places have no OsmId.
             e.HasIndex(p => new { p.Source, p.OsmId }).IsUnique().HasFilter("[OsmId] IS NOT NULL");
+            e.Property(p => p.SeedKey).HasMaxLength(64);
+            e.HasIndex(p => p.SeedKey).IsUnique().HasFilter("[SeedKey] IS NOT NULL");
             e.HasIndex(p => new { p.IsActive, p.Lat, p.Lng });
             e.HasIndex(p => new { p.CityId, p.IsActive });
+        });
+
+        builder.Entity<Tour>(e =>
+        {
+            e.ToTable("Tours");
+            e.HasKey(t => t.Id);
+            e.Property(t => t.Slug).HasMaxLength(64).IsRequired();
+            e.Property(t => t.TitleKa).HasMaxLength(200);
+            e.Property(t => t.TitleEn).HasMaxLength(200);
+            e.Property(t => t.DescriptionKa).HasMaxLength(1000);
+            e.Property(t => t.DescriptionEn).HasMaxLength(1000);
+            e.HasIndex(t => t.Slug).IsUnique();
+            e.HasMany(t => t.Stops).WithOne(s => s.Tour).HasForeignKey(s => s.TourId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<TourStop>(e =>
+        {
+            e.ToTable("TourStops");
+            e.HasKey(s => new { s.TourId, s.Position });
+            e.HasOne(s => s.Place).WithMany().HasForeignKey(s => s.PlaceId).OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<Season>(e =>

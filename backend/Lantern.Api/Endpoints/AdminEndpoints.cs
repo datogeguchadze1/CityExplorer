@@ -21,6 +21,7 @@ public static class AdminEndpoints
         group.MapPut("/places/{id:guid}", UpdatePlace);
         group.MapDelete("/places/{id:guid}", DeactivatePlace);
         group.MapPost("/places/import-osm", ImportOsm);
+        group.MapPost("/content/tbilisi", SeedContent);
         group.MapGet("/seasons", ListSeasons);
         group.MapPost("/seasons", CreateSeason);
         group.MapPut("/seasons/{id:guid}", UpdateSeason);
@@ -29,6 +30,10 @@ public static class AdminEndpoints
         group.MapPost("/invites", CreateInvites);
         group.MapDelete("/invites/{id:guid}", DeactivateInvite);
     }
+
+    /// <summary>Loads (or refreshes) the hand-written Tbilisi places and tours. Safe to run again.</summary>
+    private static async Task<IResult> SeedContent(ContentSeeder seeder, CancellationToken ct) =>
+        Results.Ok(await seeder.ApplyAsync(ct));
 
     // ---------- seasons ----------
 

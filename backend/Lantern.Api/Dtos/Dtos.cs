@@ -44,6 +44,11 @@ public sealed record NicknameResponse(string Nickname);
 // ---- public ranking ----
 public sealed record LeaderboardEntryDto(string Nickname, string CityId, int Points, int Streak);
 
+// ---- tours ----
+public sealed record TourSummaryDto(string Slug, Localized Title, Localized Description, int Minutes, int StopCount, int VisitedCount);
+public sealed record TourStopDto(int Position, PlaceDto Place, bool Visited);
+public sealed record TourDto(string Slug, Localized Title, Localized Description, int Minutes, List<TourStopDto> Stops);
+
 // ---- seasons ----
 public sealed record SeasonDto(Guid Id, string Name, string StartsOn, string EndsOn, string? Prize, int DaysLeft);
 public sealed record LeaderboardInfoResponse(string Today, string WeekFrom, string WeekTo, SeasonDto? Season);
