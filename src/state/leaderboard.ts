@@ -1,31 +1,22 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "@/lib/supabase";
+import { apiFetch } from "@/lib/api";
 
 export type LeaderboardEntry = {
   nickname: string;
-  city_id: string;
+  cityId: string;
   points: number;
   streak: number;
 };
 
 /**
- * Real players, best first. Reads the public `leaderboard` view, which only exposes
- * nickname, city, points and streak for players who chose a nickname and have points.
+ * Real players, best first (top 100). The API only exposes nickname, city, points and streak,
+ * and only for players who chose a nickname and have at least one point.
  */
 export function useLeaderboard() {
   return useQuery({
     queryKey: ["leaderboard"],
     staleTime: 15_000,
     retry: 1,
-    queryFn: async (): Promise<LeaderboardEntry[]> => {
-      const { data, error } = await supabase
-        .from("leaderboard")
-        .select("nickname, city_id, points, streak")
-        .order("points", { ascending: false })
-        .order("nickname", { ascending: true })
-        .limit(100);
-      if (error) throw error;
-      return (data ?? []) as LeaderboardEntry[];
-    },
+    queryFn: () => apiFetch<LeaderboardEntry[]>("/api/leaderboard"),
   });
 }

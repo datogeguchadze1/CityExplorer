@@ -11,7 +11,7 @@ import {
 import { badges } from "@/data/badges";
 import { allQuests } from "@/data/quests";
 import { cities, DEFAULT_CITY_ID } from "@/data/cities";
-import { supabase } from "@/lib/supabase";
+import { apiFetch, type MeResponse } from "@/lib/api";
 import { useAuth } from "@/state/auth";
 
 export type ProgressState = {
@@ -93,26 +93,20 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     prevUserId.current = userId;
     let cancelled = false;
     (async () => {
-      const [{ data: profile }, { data: rows }] = await Promise.all([
-        supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
-        supabase.from("completions").select("quest_id").eq("user_id", userId),
-      ]);
+      const me = await apiFetch<MeResponse>("/api/me");
       if (cancelled) return;
-      const serverCompleted = (rows ?? []).map((r) => r.quest_id as string);
-      const hasServerData = !!profile && (profile.onboarded || serverCompleted.length > 0);
+      const hasServerData = me.onboarded || me.completed.length > 0;
       if (hasServerData) {
-        savedCompletions.current = new Set(serverCompleted);
+        savedCompletions.current = new Set(me.completed);
         setState({
-          cityId: cities.some((c) => c.id === profile.district_id)
-            ? profile.district_id
-            : DEFAULT_CITY_ID,
-          completed: serverCompleted,
-          points: profile.points,
-          streak: profile.streak,
-          km: Number(profile.km),
-          days: profile.days ?? [],
-          onboarded: profile.onboarded,
-          unlocked: profile.unlocked ?? [],
+          cityId: cities.some((c) => c.id === me.cityId) ? me.cityId : DEFAULT_CITY_ID,
+          completed: me.completed,
+          points: me.points,
+          streak: me.streak,
+          km: Number(me.km),
+          days: me.days ?? [],
+          onboarded: me.onboarded,
+          unlocked: me.unlocked ?? [],
         });
       }
       // otherwise: new account -> local progress (if any) is uploaded by the effects below
@@ -125,19 +119,23 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     };
   }, [userId, ready]);
 
-  // Push profile changes to Supabase.
+  // Push profile changes to the API.
   useEffect(() => {
     if (!userId || syncedFor !== userId) return;
     const t = setTimeout(() => {
-      void supabase.from("profiles").upsert({
-        id: userId,
-        district_id: state.cityId,
-        points: state.points,
-        streak: state.streak,
-        km: state.km,
-        days: state.days,
-        unlocked: state.unlocked,
-        onboarded: state.onboarded,
+      void apiFetch("/api/me/progress", {
+        method: "PUT",
+        json: {
+          cityId: state.cityId,
+          points: state.points,
+          streak: state.streak,
+          km: state.km,
+          days: state.days,
+          unlocked: state.unlocked,
+          onboarded: state.onboarded,
+        },
+      }).catch(() => {
+        /* offline: the next change tries again */
       });
     }, 500);
     return () => clearTimeout(t);
@@ -149,14 +147,18 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     const fresh = state.completed.filter((id) => !savedCompletions.current.has(id));
     if (fresh.length === 0) return;
     fresh.forEach((id) => savedCompletions.current.add(id));
-    void supabase.from("completions").upsert(
-      fresh.map((id) => ({
-        user_id: userId,
-        quest_id: id,
-        points: allQuests.find((q) => q.id === id)?.points ?? 1,
-      })),
-      { onConflict: "user_id,quest_id", ignoreDuplicates: true },
-    );
+    void apiFetch("/api/me/completions", {
+      method: "POST",
+      json: {
+        items: fresh.map((id) => ({
+          questId: id,
+          points: allQuests.find((q) => q.id === id)?.points ?? 1,
+        })),
+      },
+    }).catch(() => {
+      // Not saved: forget them so the next change to `completed` sends them again.
+      fresh.forEach((id) => savedCompletions.current.delete(id));
+    });
   }, [state.completed, userId, syncedFor]);
 
   const setCity = useCallback((id: string) => {

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 import { useAuth } from "@/state/auth";
@@ -20,19 +20,24 @@ function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const [info, setInfo] = useState<string | null>(null);
+
+  // The server sends the player back here with #error=google when Google sign-in did not complete.
+  useEffect(() => {
+    if (window.location.hash === "#error=google") {
+      setError(t("auth.googleFailed"));
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, [t]);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    setInfo(null);
     const err =
       mode === "in"
         ? await signInWithEmail(email, password)
         : await signUpWithEmail(email, password);
     if (err) return setError(err);
-    if (mode === "up") return setInfo(t("auth.confirm"));
-    void navigate({ to: "/" });
+    void navigate({ to: "/" }); // signing up also signs in
   }
 
   return (
@@ -112,7 +117,6 @@ function LoginPage() {
               {error}
             </p>
           )}
-          {info && <p className="text-sm text-muted-foreground">{info}</p>}
           <button
             type="submit"
             className="mt-1.5 h-[54px] rounded-2xl bg-primary font-display text-[17px] font-semibold text-primary-foreground transition-colors hover:bg-primary/90"

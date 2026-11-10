@@ -1,0 +1,110 @@
+/**
+ * Tiny client for the Lantern API (the C# backend in /backend).
+ * Sends the player's JWT as a Bearer token and turns error responses into ApiError.
+ */
+
+const TOKEN_KEY = "lantern.token";
+
+export const API_URL: string =
+  (import.meta.env["VITE_API_URL"] as string | undefined)?.replace(/\/+$/, "") ||
+  "http://localhost:5080";
+
+// ---- token storage (localStorage; guarded because the app is also rendered on the server) ----
+
+export function getToken(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.localStorage.getItem(TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+type TokenListener = () => void;
+const listeners = new Set<TokenListener>();
+
+/** Called whenever the token changes (sign-in, sign-out, or the server rejected it). */
+export function onTokenChange(listener: TokenListener): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function setToken(token: string | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (token) window.localStorage.setItem(TOKEN_KEY, token);
+    else window.localStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* storage unavailable: the player simply stays signed out */
+  }
+  listeners.forEach((l) => l());
+}
+
+// ---- requests ----
+
+export class ApiError extends Error {
+  /** HTTP status, or 0 when the server could not be reached at all. */
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+  }
+}
+
+type Init = Omit<RequestInit, "body"> & { json?: unknown };
+
+export async function apiFetch<T = void>(path: string, init: Init = {}): Promise<T> {
+  const { json, headers, ...rest } = init;
+  const token = getToken();
+  const finalHeaders = new Headers(headers);
+  if (json !== undefined) finalHeaders.set("Content-Type", "application/json");
+  if (token) finalHeaders.set("Authorization", `Bearer ${token}`);
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      ...rest,
+      headers: finalHeaders,
+      ...(json !== undefined ? { body: JSON.stringify(json) } : {}),
+    });
+  } catch {
+    throw new ApiError(0, "Can't reach the server. Check your connection and try again.");
+  }
+
+  if (!response.ok) {
+    // The server said the token is no good: forget it. (Network errors above keep the token.)
+    if (response.status === 401 && token) setToken(null);
+    let message = `Request failed (${response.status}).`;
+    try {
+      const problem = (await response.json()) as { title?: string; detail?: string };
+      message = problem.detail ?? problem.title ?? message;
+    } catch {
+      /* not JSON */
+    }
+    throw new ApiError(response.status, message);
+  }
+
+  if (response.status === 204) return undefined as T;
+  return (await response.json()) as T;
+}
+
+// ---- response shapes (mirror backend/Lantern.Api/Dtos/Dtos.cs) ----
+
+export type AuthResponse = { token: string; user: { id: string; email: string } };
+
+export type MeResponse = {
+  id: string;
+  email: string;
+  nickname: string | null;
+  cityId: string;
+  points: number;
+  streak: number;
+  km: number;
+  days: number[];
+  onboarded: boolean;
+  unlocked: string[];
+  completed: string[];
+};

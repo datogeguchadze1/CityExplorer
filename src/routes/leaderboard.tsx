@@ -61,7 +61,7 @@ function RankingPage() {
 
   const list = useMemo(() => {
     const all = board.data ?? [];
-    return scope === "all" ? all : all.filter((p) => p.city_id === cityId);
+    return scope === "all" ? all : all.filter((p) => p.cityId === cityId);
   }, [board.data, scope, cityId]);
 
   const myIndex = nickname
@@ -172,7 +172,7 @@ function RankingPage() {
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] font-semibold">{p.nickname}</span>
                   <span className="block text-xs text-muted-foreground">
-                    {loc(getCity(p.city_id).name)}
+                    {loc(getCity(p.cityId).name)}
                   </span>
                 </span>
                 <span className="text-[15px] font-bold">{pts(p.points)}</span>

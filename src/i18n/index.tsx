@@ -216,10 +216,11 @@ const dict = {
   "auth.signUp": { ka: "რეგისტრაცია", en: "Sign up" },
   "auth.noAccount": { ka: "ახალი ხარ?", en: "New here?" },
   "auth.haveAccount": { ka: "უკვე გაქვს ანგარიში?", en: "Have an account?" },
+  "auth.signingIn": { ka: "შენ შეგყავს ანგარიშში…", en: "Signing you in…" },
   "auth.guest": { ka: "გაგრძელება ანგარიშის გარეშე", en: "Continue without an account" },
-  "auth.confirm": {
-    ka: "დაადასტურე ელფოსტა, რომ ანგარიში გააქტიურდეს.",
-    en: "Check your email to confirm your account.",
+  "auth.googleFailed": {
+    ka: "Google-ით შესვლა ვერ დასრულდა. სცადე თავიდან.",
+    en: "Google sign-in didn't finish. Please try again.",
   },
 
   "lb.loading": { ka: "რეიტინგი იტვირთება…", en: "Loading the ranking…" },

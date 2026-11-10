@@ -1,6 +1,6 @@
 import { useCallback } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/lib/supabase";
+import { ApiError, apiFetch, type MeResponse } from "@/lib/api";
 import { useAuth } from "@/state/auth";
 
 export const NICKNAME_PATTERN = /^[\p{L}\p{N}_ ]{3,20}$/u;
@@ -16,15 +16,7 @@ export function useNickname() {
   const query = useQuery({
     queryKey: ["my-nickname", userId],
     enabled: !!userId,
-    queryFn: async (): Promise<string | null> => {
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("nickname")
-        .eq("id", userId!)
-        .maybeSingle();
-      if (error) throw error;
-      return (data?.nickname as string | null | undefined) ?? null;
-    },
+    queryFn: async (): Promise<string | null> => (await apiFetch<MeResponse>("/api/me")).nickname,
   });
 
   const save = useCallback(
@@ -32,8 +24,15 @@ export function useNickname() {
       if (!userId) return "error";
       const name = raw.trim().replace(/\s+/g, " ");
       if (!NICKNAME_PATTERN.test(name)) return "invalid";
-      const { error } = await supabase.from("profiles").upsert({ id: userId, nickname: name });
-      if (error) return error.code === "23505" ? "taken" : "error";
+      try {
+        await apiFetch("/api/me/nickname", { method: "PUT", json: { nickname: name } });
+      } catch (e) {
+        if (e instanceof ApiError) {
+          if (e.status === 409) return "taken";
+          if (e.status === 400) return "invalid";
+        }
+        return "error";
+      }
       await queryClient.invalidateQueries({ queryKey: ["my-nickname", userId] });
       await queryClient.invalidateQueries({ queryKey: ["leaderboard"] });
       return null;

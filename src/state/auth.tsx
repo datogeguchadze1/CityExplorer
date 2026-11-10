@@ -1,50 +1,166 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
-import type { Session, User } from "@supabase/supabase-js";
-import { supabase } from "@/lib/supabase";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  API_URL,
+  ApiError,
+  apiFetch,
+  getToken,
+  onTokenChange,
+  setToken,
+  type AuthResponse,
+  type MeResponse,
+} from "@/lib/api";
+
+export type User = { id: string; email: string };
 
 type AuthCtx = {
   user: User | null;
-  session: Session | null;
+  /** True until we know whether the saved token is still good. */
   loading: boolean;
   signInWithEmail: (email: string, password: string) => Promise<string | null>;
   signUpWithEmail: (email: string, password: string) => Promise<string | null>;
+  /** Leaves the page for Google. Resolves with an error message only if that is not possible. */
   signInWithGoogle: () => Promise<string | null>;
+  /** Used by /auth/callback after Google sends the player back with a token. */
+  completeExternalLogin: (token: string) => Promise<string | null>;
   signOut: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthCtx | null>(null);
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
-  const [loading, setLoading] = useState(true);
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong.");
 
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient();
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+  const retryTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+
+  // Work out who is signed in from the saved token. A rejected token (401) signs the player out;
+  // if the API simply can't be reached we KEEP the token and try again a few times.
+  const bootstrap = useCallback(async (attempt = 0) => {
+    if (!getToken()) {
+      setUser(null);
       setLoading(false);
-    });
-    const { data } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
-    return () => data.subscription.unsubscribe();
+      return;
+    }
+    try {
+      const me = await apiFetch<MeResponse>("/api/me");
+      setUser({ id: me.id, email: me.email });
+      setLoading(false);
+    } catch (e) {
+      setLoading(false);
+      if (e instanceof ApiError && e.status === 401) {
+        setUser(null);
+      } else if (attempt < 3) {
+        retryTimer.current = setTimeout(() => void bootstrap(attempt + 1), 2000 * 2 ** attempt);
+      }
+    }
   }, []);
 
-  const value: AuthCtx = {
-    user: session?.user ?? null,
-    session,
-    loading,
-    signInWithEmail: async (email, password) =>
-      (await supabase.auth.signInWithPassword({ email, password })).error?.message ?? null,
-    signUpWithEmail: async (email, password) =>
-      (await supabase.auth.signUp({ email, password })).error?.message ?? null,
-    signInWithGoogle: async () =>
-      (
-        await supabase.auth.signInWithOAuth({
-          provider: "google",
-          options: { redirectTo: window.location.origin },
-        })
-      ).error?.message ?? null,
-    signOut: async () => {
-      await supabase.auth.signOut();
+  useEffect(() => {
+    void bootstrap();
+    // If the token disappears (sign-out, or the server rejected it), the user is gone too.
+    const off = onTokenChange(() => {
+      if (!getToken()) setUser(null);
+    });
+    return () => {
+      off();
+      clearTimeout(retryTimer.current);
+    };
+  }, [bootstrap]);
+
+  const finishSignIn = useCallback((auth: AuthResponse) => {
+    setToken(auth.token);
+    setUser({ id: auth.user.id, email: auth.user.email });
+    setLoading(false);
+  }, []);
+
+  const signInWithEmail = useCallback(
+    async (email: string, password: string) => {
+      try {
+        finishSignIn(
+          await apiFetch<AuthResponse>("/api/auth/login", {
+            method: "POST",
+            json: { email, password },
+          }),
+        );
+        return null;
+      } catch (e) {
+        return messageOf(e);
+      }
     },
+    [finishSignIn],
+  );
+
+  const signUpWithEmail = useCallback(
+    async (email: string, password: string) => {
+      try {
+        finishSignIn(
+          await apiFetch<AuthResponse>("/api/auth/register", {
+            method: "POST",
+            json: { email, password },
+          }),
+        );
+        return null;
+      } catch (e) {
+        return messageOf(e);
+      }
+    },
+    [finishSignIn],
+  );
+
+  const signInWithGoogle = useCallback(async () => {
+    const url = `${API_URL}/api/auth/google?returnUrl=${encodeURIComponent(window.location.origin)}`;
+    try {
+      // Ask first without following the redirect: a redirect means Google is set up;
+      // anything else is the server explaining why it is not.
+      const probe = await fetch(url, { redirect: "manual" });
+      if (probe.type !== "opaqueredirect" && probe.status !== 0) {
+        const problem = (await probe.json().catch(() => null)) as { title?: string } | null;
+        return problem?.title ?? "Google sign-in isn't available right now.";
+      }
+    } catch {
+      return "Can't reach the server. Check your connection and try again.";
+    }
+    window.location.href = url;
+    return null;
+  }, []);
+
+  const completeExternalLogin = useCallback(async (token: string) => {
+    setToken(token);
+    try {
+      const me = await apiFetch<MeResponse>("/api/me");
+      setUser({ id: me.id, email: me.email });
+      setLoading(false);
+      return null;
+    } catch (e) {
+      return messageOf(e);
+    }
+  }, []);
+
+  const signOut = useCallback(async () => {
+    setToken(null);
+    setUser(null);
+    queryClient.removeQueries({ queryKey: ["my-nickname"] });
+  }, [queryClient]);
+
+  const value: AuthCtx = {
+    user,
+    loading,
+    signInWithEmail,
+    signUpWithEmail,
+    signInWithGoogle,
+    completeExternalLogin,
+    signOut,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
