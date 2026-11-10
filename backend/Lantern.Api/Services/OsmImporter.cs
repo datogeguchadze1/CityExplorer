@@ -12,6 +12,9 @@ public sealed record OsmPlace(
 
 public sealed record OsmImportResult(int Found, int Added, int Updated);
 
+/// <summary>None of the OpenStreetMap servers gave a usable answer.</summary>
+public sealed class OsmUnavailableException(string message, Exception? inner = null) : Exception(message, inner);
+
 /// <summary>Turns an Overpass API response into places. Kept separate from the HTTP call so it can be tested.</summary>
 public static class OsmParser
 {
@@ -59,6 +62,15 @@ public static class OsmParser
         return result;
     }
 
+    /// <summary>Overpass can answer "200 OK" with a valid JSON body that only says the query failed (timeout, out of memory).</summary>
+    public static bool HasRuntimeError(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return document.RootElement.TryGetProperty("remark", out var remark)
+               && remark.ValueKind == JsonValueKind.String
+               && remark.GetString()!.Contains("error", StringComparison.OrdinalIgnoreCase);
+    }
+
     public static string CategoryOf(string? tourism, string? historic, string? leisure, string? amenity) => (tourism, historic, leisure, amenity) switch
     {
         ("viewpoint", _, _, _) => "viewpoint",
@@ -67,6 +79,7 @@ public static class OsmParser
         (_, not null, _, _) => "history",
         (_, _, "park" or "garden", _) => "nature",
         (_, _, _, "fountain") => "landmark",
+        (_, _, _, "place_of_worship") => "architecture",
         ("attraction", _, _, _) => "landmark",
         _ => "other",
     };
@@ -98,7 +111,17 @@ public static class PlaceText
 /// <summary>Imports named places for one city from OpenStreetMap (Overpass API).</summary>
 public sealed class OsmImporter(HttpClient http, LanternDbContext db, IConfiguration config)
 {
-    public const string DefaultUrl = "https://overpass-api.de/api/interpreter";
+    /// <summary>
+    /// Public Overpass servers are often busy, so several are tried in turn. They are free community services:
+    /// run the import occasionally (per city), not in a loop.
+    /// </summary>
+    public static readonly string[] DefaultUrls =
+    [
+        "https://overpass-api.de/api/interpreter",
+        "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+        "https://overpass.kumi.systems/api/interpreter",
+        "https://overpass.private.coffee/api/interpreter",
+    ];
     public const int MaxPlaces = 800;
 
     public static string BuildQuery(CityInfo city)
@@ -108,9 +131,11 @@ public sealed class OsmImporter(HttpClient http, LanternDbContext db, IConfigura
             [out:json][timeout:90];
             (
               nwr["tourism"~"^(attraction|viewpoint|artwork|museum|gallery)$"]["name"]{bbox};
-              nwr["historic"]["name"]{bbox};
+              nwr["historic"~"^(castle|fort|monument|ruins|archaeological_site|city_gate|tower|manor|church|monastery|wayside_shrine|aqueduct|bridge|building)$"]["name"]{bbox};
+              nwr["historic"="memorial"]["memorial"~"^(statue|bust|sculpture|monument|stele|war_memorial)$"]["name"]{bbox};
               nwr["leisure"~"^(park|garden)$"]["name"]{bbox};
               nwr["amenity"="fountain"]["name"]{bbox};
+              nwr["amenity"="place_of_worship"]["name"]["wikidata"]{bbox};
             );
             out center tags {MaxPlaces};
             """;
@@ -119,13 +144,53 @@ public sealed class OsmImporter(HttpClient http, LanternDbContext db, IConfigura
     public async Task<OsmImportResult> ImportAsync(string cityId, CancellationToken ct = default)
     {
         var city = Cities.Get(cityId);
-        using var response = await http.PostAsync(
-            config["Osm:OverpassUrl"] ?? DefaultUrl,
-            new FormUrlEncodedContent(new Dictionary<string, string> { ["data"] = BuildQuery(city) }),
-            ct);
-        response.EnsureSuccessStatusCode();
-        var found = OsmParser.Parse(await response.Content.ReadAsStringAsync(ct));
-        return await UpsertAsync(city.Id, found, ct);
+        var urls = config.GetSection("Osm:OverpassUrls").Get<string[]>() is { Length: > 0 } configured ? configured : DefaultUrls;
+        var query = BuildQuery(city);
+        var problems = new List<string>();
+
+        foreach (var url in urls)
+        {
+            try
+            {
+                using var response = await http.PostAsync(
+                    url, new FormUrlEncodedContent(new Dictionary<string, string> { ["data"] = query }), ct);
+                var body = await response.Content.ReadAsStringAsync(ct);
+                if (!response.IsSuccessStatusCode)
+                {
+                    problems.Add($"{new Uri(url).Host}: HTTP {(int)response.StatusCode}");
+                    continue;
+                }
+
+                // Busy servers sometimes send a plain-text error with a 200 status, or JSON that only holds a remark.
+                List<OsmPlace> found;
+                try
+                {
+                    if (OsmParser.HasRuntimeError(body))
+                    {
+                        problems.Add($"{new Uri(url).Host}: the query failed on the server");
+                        continue;
+                    }
+                    found = OsmParser.Parse(body);
+                }
+                catch (JsonException)
+                {
+                    problems.Add($"{new Uri(url).Host}: busy (did not send data)");
+                    continue;
+                }
+
+                return await UpsertAsync(city.Id, found, ct);
+            }
+            catch (HttpRequestException ex)
+            {
+                problems.Add($"{new Uri(url).Host}: {ex.Message}");
+            }
+            catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+            {
+                problems.Add($"{new Uri(url).Host}: timed out");
+            }
+        }
+
+        throw new OsmUnavailableException($"No OpenStreetMap server answered ({string.Join("; ", problems)}).");
     }
 
     public async Task<OsmImportResult> UpsertAsync(string cityId, IReadOnlyList<OsmPlace> found, CancellationToken ct = default)

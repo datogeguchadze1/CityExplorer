@@ -95,6 +95,57 @@ export async function apiFetch<T = void>(path: string, init: Init = {}): Promise
 
 export type AuthResponse = { token: string; user: { id: string; email: string } };
 
+export type LocalizedText = { ka: string; en: string };
+
+export type PlaceDto = {
+  id: string;
+  title: LocalizedText;
+  description: LocalizedText;
+  hint: LocalizedText;
+  category: string;
+  lat: number;
+  lng: number;
+  radiusMeters: number;
+  source: "curated" | "osm";
+};
+
+export type QuestDto = {
+  id: string;
+  difficulty: "easy" | "medium" | "hard";
+  points: number;
+  status: "open" | "completed";
+  distanceMeters: number;
+  place: PlaceDto;
+};
+
+export type TodayQuestsResponse = { date: string; quests: QuestDto[] };
+
+// ---- admin: places ----
+
+export type AdminPlace = {
+  id: string;
+  cityId: string;
+  source: "curated" | "osm";
+  osmId: string | null;
+  titleKa: string;
+  titleEn: string;
+  descriptionKa: string;
+  descriptionEn: string;
+  hintKa: string;
+  hintEn: string;
+  category: string;
+  lat: number;
+  lng: number;
+  radiusMeters: number;
+  isActive: boolean;
+};
+
+export type AdminPlacesResponse = { total: number; items: AdminPlace[] };
+
+export type PlaceUpsert = Omit<AdminPlace, "id" | "source" | "osmId">;
+
+export type OsmImportResult = { found: number; added: number; updated: number };
+
 export type MeResponse = {
   id: string;
   email: string;
@@ -107,4 +158,5 @@ export type MeResponse = {
   onboarded: boolean;
   unlocked: string[];
   completed: string[];
+  isAdmin: boolean;
 };

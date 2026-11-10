@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { badges } from "@/data/badges";
-import { allQuests } from "@/data/quests";
+import type { Quest } from "@/data/quests";
 import { cities, DEFAULT_CITY_ID } from "@/data/cities";
 import { apiFetch, type MeResponse } from "@/lib/api";
 import { useAuth } from "@/state/auth";
@@ -41,7 +41,7 @@ const initial: ProgressState = {
 type Ctx = ProgressState & {
   ready: boolean;
   setCity: (id: string) => void;
-  completeQuest: (questId: string) => { points: number; newBadge?: string | undefined };
+  completeQuest: (quest: Quest) => { points: number; newBadge?: string | undefined };
   unlock: (id: string) => void;
   finishOnboarding: () => void;
   reset: () => void;
@@ -59,6 +59,8 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   const [syncedFor, setSyncedFor] = useState<string | null>(null);
   const savedCompletions = useRef<Set<string>>(new Set());
   const prevUserId = useRef<string | null>(null);
+  // Points of quests finished in this session, so the completion can be recorded with the right value.
+  const questPoints = useRef<Map<string, number>>(new Map());
 
   useEffect(() => {
     try {
@@ -152,7 +154,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       json: {
         items: fresh.map((id) => ({
           questId: id,
-          points: allQuests.find((q) => q.id === id)?.points ?? 1,
+          points: questPoints.current.get(id) ?? 1,
         })),
       },
     }).catch(() => {
@@ -175,9 +177,10 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
 
   const reset = useCallback(() => setState(initial), []);
 
-  const completeQuest = useCallback((questId: string) => {
-    const quest = allQuests.find((q) => q.id === questId);
-    const gained = quest?.points ?? 1;
+  const completeQuest = useCallback((quest: Quest) => {
+    const questId = quest.id;
+    const gained = quest.points;
+    questPoints.current.set(questId, gained);
     let newBadge: string | undefined;
     setState((s) => {
       if (s.completed.includes(questId)) return s;
@@ -190,7 +193,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
         ...s,
         completed: [...s.completed, questId],
         points,
-        km: Math.round((s.km + (quest?.distanceKm ?? 1)) * 10) / 10,
+        km: Math.round((s.km + quest.distanceKm) * 10) / 10,
         streak: s.days.includes(today) ? s.streak : s.streak + 1,
         days: s.days.includes(today) ? s.days : [...s.days, today],
       };

@@ -11,6 +11,7 @@ import { useI18n } from "@/i18n";
 import { useProgress } from "@/state/progress";
 import { useAuth } from "@/state/auth";
 import { useNickname } from "@/state/nickname";
+import { useIsAdmin } from "@/state/me";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/profile")({
@@ -33,6 +34,7 @@ function ProfilePage() {
   const { points, streak, km, completed, cityId, setCity, reset } = useProgress();
   const { user, signOut } = useAuth();
   const { nickname } = useNickname();
+  const { isAdmin } = useIsAdmin();
   const [nickOpen, setNickOpen] = useState(false);
 
   const next = badges.find((b) => b.requiredPoints > points);
@@ -186,6 +188,15 @@ function ProfilePage() {
             ))}
           </select>
         </label>
+        {isAdmin && (
+          <Link
+            to="/admin/places"
+            className="flex h-[52px] w-full items-center justify-between px-3.5 text-[15px] font-medium"
+          >
+            Manage places
+            <span className="text-sm text-muted-foreground">Admin</span>
+          </Link>
+        )}
       </div>
 
       <button

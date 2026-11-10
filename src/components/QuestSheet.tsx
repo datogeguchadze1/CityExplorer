@@ -59,6 +59,20 @@ export const badgeIcons: Record<string, LucideIcon> = {
 
 type Shot = { dataUrl: string; hash: string };
 
+const KNOWN_CATEGORIES = [
+  "landmark",
+  "viewpoint",
+  "art",
+  "culture",
+  "history",
+  "nature",
+  "food",
+  "architecture",
+];
+/** The translation key for a place category (anything unknown reads as "Place"). */
+const categoryKey = (category: string) =>
+  (KNOWN_CATEGORIES.includes(category) ? `cat.${category}` : "cat.other") as "cat.other";
+
 export function QuestSheet({ quest, hasLocation, remaining, onOpenChange }: Props) {
   const { t, loc, pts } = useI18n();
   const { completeQuest, completed, points, streak } = useProgress();
@@ -145,7 +159,7 @@ export function QuestSheet({ quest, hasLocation, remaining, onOpenChange }: Prop
         reasons: res.reasons,
         flags: res.flags,
       });
-      if (res.status === "approved" && !isDone) setReward(completeQuest(quest.id));
+      if (res.status === "approved" && !isDone) setReward(completeQuest(quest));
     } catch {
       setStatus("error");
       update(id, { status: "error", summary: t("verify.errorBody") });
@@ -276,7 +290,8 @@ export function QuestSheet({ quest, hasLocation, remaining, onOpenChange }: Prop
           </DialogHeader>
 
           <p className="mt-2.5 flex items-center gap-2 text-sm text-muted-foreground">
-            <MapPin className="size-[18px] text-primary" aria-hidden /> {loc(quest.place)}
+            <MapPin className="size-[18px] text-primary" aria-hidden />{" "}
+            {t(categoryKey(quest.category))}
           </p>
           <p className="mt-4 text-base leading-relaxed">{loc(quest.description)}</p>
 

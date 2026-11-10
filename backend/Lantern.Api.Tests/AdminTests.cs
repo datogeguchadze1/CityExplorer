@@ -18,7 +18,14 @@ public class AdminFactory : LanternFactory
     public string OverpassJson { get; set; } = OsmParserTests.SampleJson;
     public bool OverpassFails { get; set; }
 
-    protected override Dictionary<string, string?> ExtraSettings() => new() { ["Admin:Email"] = AdminEmail };
+    // Three fake servers in the order the importer tries them: busy, error remark, then a good one.
+    protected override Dictionary<string, string?> ExtraSettings() => new()
+    {
+        ["Admin:Email"] = AdminEmail,
+        ["Osm:OverpassUrls:0"] = "http://busy.test/api",
+        ["Osm:OverpassUrls:1"] = "http://remark.test/api",
+        ["Osm:OverpassUrls:2"] = "http://ok.test/api",
+    };
 
     protected override void ConfigureMoreServices(IServiceCollection services)
     {
@@ -30,11 +37,21 @@ public class AdminFactory : LanternFactory
     {
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
         {
-            if (owner.OverpassFails) throw new HttpRequestException("pretend the network is down");
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            static HttpResponseMessage Ok(string body) => new(HttpStatusCode.OK)
             {
-                Content = new StringContent(owner.OverpassJson, System.Text.Encoding.UTF8, "application/json"),
-            });
+                Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json"),
+            };
+
+            switch (request.RequestUri!.Host)
+            {
+                case "busy.test": // what a real overloaded server does: "200 OK" with a plain-text error
+                    return Task.FromResult(Ok("# 502 Gateway Timeout - This Overpass API server is currently at capacity."));
+                case "remark.test": // valid JSON that only says the query failed
+                    return Task.FromResult(Ok("""{ "elements": [], "remark": "runtime error: Query ran out of memory" }"""));
+                default:
+                    if (owner.OverpassFails) throw new HttpRequestException("pretend the network is down");
+                    return Task.FromResult(Ok(owner.OverpassJson));
+            }
         }
     }
 }
@@ -182,11 +199,31 @@ public class AdminTests(AdminFactory factory) : IClassFixture<AdminFactory>
         {
             var down = await admin.Client.PostAsync("/api/admin/places/import-osm?city=tbilisi", null);
             Assert.Equal(HttpStatusCode.BadGateway, down.StatusCode);
+            var detail = (await down.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("detail").GetString()!;
+            Assert.Contains("busy.test", detail);   // says which servers failed and why
+            Assert.Contains("ok.test", detail);
         }
         finally
         {
             factory.OverpassFails = false;
         }
+    }
+
+    [Fact]
+    public async Task Import_skips_busy_servers_and_uses_the_next_one()
+    {
+        var admin = await GetAdminAsync();
+        factory.OverpassFails = false;
+        factory.OverpassJson = """{ "elements": [ { "type": "node", "id": 888001, "lat": 41.56, "lon": 44.56, "tags": { "name": "Found On Third Server", "tourism": "attraction" } } ] }""";
+
+        // busy.test answers with text and remark.test with an error remark; only ok.test (third) has data.
+        var response = await admin.Client.PostAsync("/api/admin/places/import-osm?city=tbilisi", null);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var result = (await response.Content.ReadFromJsonAsync<OsmImportResult>())!;
+        Assert.Equal(1, result.Found);
+        var stored = await factory.WithDbAsync(db => db.Places.AnyAsync(p => p.OsmId == "node/888001"));
+        Assert.True(stored);
     }
 
     [Fact]

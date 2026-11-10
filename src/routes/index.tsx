@@ -1,13 +1,14 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { lazy, useEffect, useMemo, useState } from "react";
 import { Check, ChevronRight, ChevronUp, Clock } from "lucide-react";
 import { BottomNav, TopBar } from "@/components/AppShell";
 import { ClientOnly } from "@/components/ClientOnly";
 import { QuestSheet } from "@/components/QuestSheet";
-import { nearbyQuests, type Difficulty, type Quest } from "@/data/quests";
+import type { Difficulty, Quest } from "@/data/quests";
 import { useI18n } from "@/i18n";
 import { useAuth } from "@/state/auth";
 import { useProgress } from "@/state/progress";
+import { useTodayQuests } from "@/state/quests";
 import { getCity } from "@/data/cities";
 import { cn } from "@/lib/utils";
 
@@ -70,10 +71,9 @@ function TodayPage() {
 
   useEffect(() => {
     const tick = () => {
-      const now = new Date();
-      const midnight = new Date(now);
-      midnight.setHours(24, 0, 0, 0);
-      const mins = Math.max(0, Math.round((midnight.getTime() - now.getTime()) / 60000));
+      // Quests change at midnight in Georgia (UTC+4, no daylight saving), wherever the player is.
+      const georgiaNow = Date.now() + 4 * 3_600_000;
+      const mins = Math.max(0, Math.ceil((86_400_000 - (georgiaNow % 86_400_000)) / 60_000));
       setLeft({ h: Math.floor(mins / 60), m: mins % 60 });
     };
     tick();
@@ -97,9 +97,22 @@ function TodayPage() {
     );
   }, []);
 
-  const quests = useMemo(() => nearbyQuests(center), [center]);
-  const doneCount = quests.filter((q) => completed.includes(q.id)).length;
-  const allDone = doneCount === quests.length;
+  // The server chooses today's quests from real places; wait for the GPS answer so it chooses near the player.
+  const questsQuery = useTodayQuests(center, !locating);
+  const quests = useMemo(() => questsQuery.data ?? [], [questsQuery.data]);
+  const doneIds = useMemo(
+    () => [
+      ...new Set([
+        ...completed,
+        ...quests.filter((q) => q.status === "completed").map((q) => q.id),
+      ]),
+    ],
+    [completed, quests],
+  );
+  const doneCount = quests.filter((q) => doneIds.includes(q.id)).length;
+  const allDone = quests.length > 0 && doneCount === quests.length;
+  const signedOut = !loading && !user;
+  const questsLoading = !!user && (locating || questsQuery.isLoading);
 
   const openQuest = (q: Quest) => {
     setSelected(q);
@@ -120,7 +133,7 @@ function TodayPage() {
             <QuestMap
               center={center}
               quests={quests}
-              completed={completed}
+              completed={doneIds}
               selectedId={activeId}
               onSelect={openQuest}
             />
@@ -162,56 +175,94 @@ function TodayPage() {
 
           {open && (
             <>
-              {allDone && (
-                <p className="mt-2 rounded-xl bg-easy/15 px-3 py-2 text-sm font-medium text-easy">
-                  {t("today.allDone")}
+              {signedOut ? (
+                <div className="mt-2 rounded-2xl border border-border bg-card p-4 text-center">
+                  <p className="font-display text-lg font-semibold">{t("today.signInTitle")}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{t("today.signInBody")}</p>
+                  <Link
+                    to="/login"
+                    className="mt-3 inline-flex h-11 items-center rounded-xl bg-primary px-5 text-[15px] font-semibold text-primary-foreground"
+                  >
+                    {t("today.signInCta")}
+                  </Link>
+                </div>
+              ) : questsLoading ? (
+                <div role="status" aria-label={t("map.locating")} className="mt-2 space-y-2">
+                  {[0, 1, 2].map((i) => (
+                    <div key={i} className="h-16 animate-pulse rounded-2xl bg-card" />
+                  ))}
+                </div>
+              ) : questsQuery.isError ? (
+                <div className="mt-2 rounded-2xl border border-border bg-card p-4 text-center">
+                  <p className="text-sm text-muted-foreground">{t("today.loadError")}</p>
+                  <button
+                    type="button"
+                    onClick={() => void questsQuery.refetch()}
+                    className="mt-3 h-11 rounded-xl border border-border px-5 text-sm font-semibold transition-colors hover:bg-secondary"
+                  >
+                    {t("lb.retry")}
+                  </button>
+                </div>
+              ) : quests.length === 0 ? (
+                <p className="mt-2 rounded-2xl border border-dashed border-border px-4 py-5 text-center text-sm text-muted-foreground">
+                  {t("today.empty")}
                 </p>
-              )}
-              <ul className="mt-2 space-y-2">
-                {quests.map((q) => {
-                  const done = completed.includes(q.id);
-                  return (
-                    <li key={q.id}>
-                      <button
-                        type="button"
-                        onClick={() => openQuest(q)}
-                        className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-border bg-card px-3 py-2.5 text-left transition-colors hover:bg-secondary"
-                      >
-                        <span
-                          className={cn(
-                            "grid size-10 shrink-0 place-items-center rounded-full font-display text-[17px] font-bold",
-                            diffBadge[q.difficulty],
-                            done && "opacity-60",
-                          )}
-                        >
-                          {done ? <Check className="size-5" aria-hidden /> : q.points}
-                        </span>
-                        <span className="min-w-0 flex-1">
-                          <span
-                            className={cn(
-                              "block truncate text-[15px] font-semibold",
-                              done && "text-muted-foreground line-through",
-                            )}
+              ) : (
+                <>
+                  {allDone && (
+                    <p className="mt-2 rounded-xl bg-easy/15 px-3 py-2 text-sm font-medium text-easy">
+                      {t("today.allDone")}
+                    </p>
+                  )}
+                  <ul className="mt-2 space-y-2">
+                    {quests.map((q) => {
+                      const done = doneIds.includes(q.id);
+                      return (
+                        <li key={q.id}>
+                          <button
+                            type="button"
+                            onClick={() => openQuest(q)}
+                            className="flex min-h-16 w-full items-center gap-3 rounded-2xl border border-border bg-card px-3 py-2.5 text-left transition-colors hover:bg-secondary"
                           >
-                            {loc(q.title)}
-                          </span>
-                          <span className="mt-0.5 block text-[13px] text-muted-foreground">
-                            <span className={cn("font-semibold", diffText[q.difficulty])}>
-                              {t(`diff.${q.difficulty}` as "diff.easy")}
-                            </span>{" "}
-                            · {q.distanceKm} km {t("quest.away")}
-                          </span>
-                        </span>
-                        <ChevronRight
-                          className="size-5 shrink-0 text-muted-foreground"
-                          aria-hidden
-                        />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-              <p className="mt-2 text-center text-xs text-muted-foreground">{t("today.legend")}</p>
+                            <span
+                              className={cn(
+                                "grid size-10 shrink-0 place-items-center rounded-full font-display text-[17px] font-bold",
+                                diffBadge[q.difficulty],
+                                done && "opacity-60",
+                              )}
+                            >
+                              {done ? <Check className="size-5" aria-hidden /> : q.points}
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span
+                                className={cn(
+                                  "block truncate text-[15px] font-semibold",
+                                  done && "text-muted-foreground line-through",
+                                )}
+                              >
+                                {loc(q.title)}
+                              </span>
+                              <span className="mt-0.5 block text-[13px] text-muted-foreground">
+                                <span className={cn("font-semibold", diffText[q.difficulty])}>
+                                  {t(`diff.${q.difficulty}` as "diff.easy")}
+                                </span>{" "}
+                                · {q.distanceKm} km {t("quest.away")}
+                              </span>
+                            </span>
+                            <ChevronRight
+                              className="size-5 shrink-0 text-muted-foreground"
+                              aria-hidden
+                            />
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  <p className="mt-2 text-center text-xs text-muted-foreground">
+                    {hasLocation ? t("today.legend") : t("today.noLocation")}
+                  </p>
+                </>
+              )}
             </>
           )}
         </section>

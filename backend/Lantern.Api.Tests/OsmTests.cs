@@ -72,11 +72,28 @@ public class OsmParserTests
     [InlineData(null, null, "park", null, "nature")]
     [InlineData(null, null, "garden", null, "nature")]
     [InlineData(null, null, null, "fountain", "landmark")]
+    [InlineData(null, null, null, "place_of_worship", "architecture")]
     [InlineData("attraction", null, null, null, "landmark")]
     [InlineData(null, null, null, null, "other")]
     public void Maps_openstreetmap_tags_to_a_category(string? tourism, string? historic, string? leisure, string? amenity, string expected)
     {
         Assert.Equal(expected, OsmParser.CategoryOf(tourism, historic, leisure, amenity));
+    }
+
+    [Theory]
+    [InlineData("""{ "elements": [], "remark": "runtime error: Query timed out in \"query\" at line 3" }""", true)]
+    [InlineData("""{ "elements": [], "remark": "Query ran out of memory error" }""", true)]
+    [InlineData("""{ "elements": [] }""", false)]
+    [InlineData("""{ "elements": [], "remark": "note: this is just a remark" }""", false)]
+    public void Detects_a_query_that_failed_on_the_server(string json, bool failed)
+    {
+        Assert.Equal(failed, OsmParser.HasRuntimeError(json));
+    }
+
+    [Fact]
+    public void Plain_text_error_pages_are_not_json_and_are_rejected_by_the_parser()
+    {
+        Assert.ThrowsAny<System.Text.Json.JsonException>(() => OsmParser.Parse("# 502 Gateway Timeout - at capacity"));
     }
 
     [Fact]
@@ -91,8 +108,20 @@ public class OsmParserTests
     {
         var query = OsmImporter.BuildQuery(Cities.Get("tbilisi"));
 
-        Assert.Contains("""nwr["historic"]["name"](41.62,44.68,41.8,44.95);""", query);
+        Assert.Contains("""["name"](41.62,44.68,41.8,44.95);""", query);
         Assert.Contains("out center tags 800;", query);
+    }
+
+    [Fact]
+    public void The_query_leaves_out_small_memorial_plaques_but_keeps_statues_and_monuments()
+    {
+        var query = OsmImporter.BuildQuery(Cities.Get("batumi"));
+
+        // A bare ["historic"] filter would pull in hundreds of plaques for individual people.
+        Assert.DoesNotContain("""nwr["historic"]["name"]""", query);
+        Assert.Contains("""["historic"="memorial"]["memorial"~"^(statue|bust|sculpture|monument|stele|war_memorial)$"]""", query);
+        Assert.Contains("""["historic"~"^(castle|fort|monument""", query);
+        Assert.Contains("""["amenity"="place_of_worship"]["name"]["wikidata"]""", query); // only notable places of worship
     }
 
     [Fact]

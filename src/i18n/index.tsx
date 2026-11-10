@@ -209,6 +209,38 @@ const dict = {
     en: "We're hand-picking real places so every tour is worth walking. For now, your daily quests are the best way to explore.",
   },
   "exp.soonCta": { ka: "დღევანდელი დავალებები", en: "See today's quests" },
+
+  "today.signInTitle": {
+    ka: "შედი ანგარიშში დღის დავალებების მისაღებად",
+    en: "Sign in to get your daily quests",
+  },
+  "today.signInBody": {
+    ka: "შენი სამი დავალება არჩეულია შენს გარშემო არსებული რეალური ადგილებიდან და ინახება შენს ანგარიშზე.",
+    en: "Your three quests are chosen from real places around you and saved to your account.",
+  },
+  "today.signInCta": { ka: "შესვლა ან ანგარიშის შექმნა", en: "Sign in or create an account" },
+  "today.loadError": {
+    ka: "დღევანდელი დავალებები ვერ ჩაიტვირთა.",
+    en: "Couldn't load today's quests.",
+  },
+  "today.empty": {
+    ka: "შენს ახლოს ჯერ დავალებები არ არის. ახალ ადგილებს ვამატებთ: მოგვიანებით შემოიხედე ან პროფილში სხვა ქალაქი აირჩიე.",
+    en: "No quests near you yet. We're adding more places, so check back soon or pick another city in Profile.",
+  },
+  "today.noLocation": {
+    ka: "მდებარეობა გამორთულია, ამიტომ დავალებები ქალაქის ცენტრთანაა. ჩართე ახლომდებარე დავალებებისთვის.",
+    en: "Location is off, so these quests are around the middle of your city. Turn it on for quests near you.",
+  },
+
+  "cat.landmark": { ka: "ღირსშესანიშნაობა", en: "Landmark" },
+  "cat.viewpoint": { ka: "ხედი", en: "Viewpoint" },
+  "cat.art": { ka: "ხელოვნება", en: "Art" },
+  "cat.culture": { ka: "კულტურა", en: "Culture" },
+  "cat.history": { ka: "ისტორია", en: "History" },
+  "cat.nature": { ka: "ბუნება", en: "Nature" },
+  "cat.food": { ka: "საკვები", en: "Food" },
+  "cat.architecture": { ka: "არქიტექტურა", en: "Architecture" },
+  "cat.other": { ka: "ადგილი", en: "Place" },
 } as const;
 
 export type TKey = keyof typeof dict;

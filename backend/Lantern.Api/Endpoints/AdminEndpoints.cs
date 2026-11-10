@@ -119,14 +119,13 @@ public static class AdminEndpoints
         {
             return Results.Ok(await importer.ImportAsync(city, ct));
         }
-        catch (HttpRequestException ex)
+        catch (OsmUnavailableException ex)
         {
             log.LogWarning(ex, "OpenStreetMap import for {City} failed", city);
-            return Results.Problem(statusCode: 502, title: "OpenStreetMap did not answer. Try again in a minute.");
-        }
-        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
-        {
-            return Results.Problem(statusCode: 504, title: "OpenStreetMap took too long. Try again in a minute.");
+            return Results.Problem(
+                statusCode: 502,
+                title: "OpenStreetMap did not answer. These free servers are often busy: try again in a minute.",
+                detail: ex.Message);
         }
     }
 }

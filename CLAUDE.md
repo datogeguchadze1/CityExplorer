@@ -31,10 +31,13 @@ Gamified city-exploration web app for Georgian cities (Tbilisi, Rustavi, Batumi)
 ## Backend layout (`backend/Lantern.Api`)
 
 - `Program.cs` wires everything. Settings are read lazily (inside option callbacks), so user secrets, environment and test overrides all work.
-- `Data/`: `LanternDbContext` (Identity + `PlayerProfile` + `Completion`), `Entities/`, `Migrations/`. `PlayerProfile.CityId` holds the city id; `Days`/`Unlocked` are JSON columns. Nickname is unique ignoring case (filtered unique index; relies on SQL Server's case-insensitive default collation).
+- `Data/`: `LanternDbContext` (Identity + `PlayerProfile` + `Completion` + `Place` + `DailyQuest`), `Entities/`, `Migrations/`. `PlayerProfile.CityId` holds the city id; `Days`/`Unlocked` are JSON columns. Nickname is unique ignoring case (filtered unique index; relies on SQL Server's case-insensitive default collation).
 - `Auth/`: JWT issuing, register/login, Google flow (token returned in the URL fragment of `{frontend}/auth/callback`; `returnUrl` must be one of `Cors:Origins`).
-- `Endpoints/`: `/api/me` (GET), `/api/me/progress` (PUT), `/api/me/nickname` (PUT), `/api/me/completions` (POST), `/api/leaderboard` (GET, public).
-- `Domain/Rules.cs`: cities, nickname and quest-id rules. Keep `Cities.Known` in sync with `src/data/cities.ts`.
+- `Endpoints/`: `/api/me` (GET), `/api/me/progress` (PUT), `/api/me/nickname` (PUT), `/api/me/completions` (POST), `/api/leaderboard` (GET, public), `/api/quests/today` (GET), `/api/admin/places` (CRUD + `/import-osm`, Admin only).
+- Quests are real: `Place` rows (curated by hand, or imported from OpenStreetMap) and `DailyQuest` rows. `Services/QuestService` chooses each player's 3 quests (easy ~0.5 km, medium ~2 km, hard ~4.5 km from the player; curated preferred; no repeat within 14 days) on the first call of the Georgian day (fixed UTC+4) and then freezes them (unique index on user/date/difficulty). The player's position is used to choose and never stored.
+- `Services/OsmImporter`: Overpass import per city, tries several public servers in turn (they are often busy and can answer `200` with a plain-text error), skips memorial plaques, never overwrites curated places or places an admin edited (`EditedByAdmin`). Run it from the admin page (`/admin/places`) or `POST /api/admin/places/import-osm?city=...`; the dev database already holds ~600 Tbilisi places.
+- Admin: the account whose email equals `Admin:Email` (user-secrets: `dotnet user-secrets set "Admin:Email" "you@example.com"`, case-insensitive) gets the `Admin` role at its next sign-in; the role travels in the JWT (`role` claim) and `GET /api/me` returns `isAdmin`. Outside Development the email must be confirmed.
+- `Domain/Rules.cs`: cities (centres and bounding boxes), nickname and quest-id rules. Keep `Cities.All` in sync with `src/data/cities.ts`. `Domain/Geo.cs`: haversine distance, bounding box, `GeorgiaTime`.
 - JwtBearer is the DEFAULT auth scheme so unauthenticated calls get 401 (not a login redirect). Tests assert exact status codes.
 
 ## Frontend wiring
@@ -42,6 +45,8 @@ Gamified city-exploration web app for Georgian cities (Tbilisi, Rustavi, Batumi)
 - `src/lib/api.ts`: `apiFetch`, token storage (`localStorage["lantern.token"]`, guarded for SSR), `ApiError`. `VITE_API_URL` in `.env` (default http://localhost:5080).
 - `src/state/{auth,progress,nickname,leaderboard}.ts(x)` talk to the API. A 401 clears the token; a network error keeps it and retries.
 - `src/routes/auth.callback.tsx` handles the Google return (`#token=...`).
+- `src/state/quests.ts` (`useTodayQuests`) loads today's quests from the API after the GPS answer; `src/data/quests.ts` only holds the `Quest` type and the API mapper. Quests need an account (signed-out players see a sign-in card).
+- `src/routes/admin.places.tsx` (+ `PlacePicker` map) is the admin tool for places; Profile shows a "Manage places" link for admins.
 
 ## Conventions
 
@@ -54,7 +59,9 @@ Gamified city-exploration web app for Georgian cities (Tbilisi, Rustavi, Batumi)
 
 - Verified end to end in a real browser against the real API and LocalDB: sign up, complete a quest with a photo, choose a nickname, ranking, sign out and back in.
 - Google sign-in is wired and tested up to the redirect, but has not been run against real Google credentials.
-- Points are still client-reported (prototype trade-off). Moving scoring server-side, plus GPS checks and stored proof photos, is the next integrity step.
+- Roadmap to a closed beta: M0 (honesty cleanup) and M1 (real places + server-chosen daily quests + admin + OSM import) are done. Next: M2 server-side GPS + AI photo check and scoring (removes client-writable points/streak), M3 email (SMTP) confirmation/reset + invite codes + safer tokens, M4 seasons/ranking from completions, M5 curated content + tours, M6 Azure deploy, M7 PWA for phones.
+- Until M2, points/streak/km are still client-reported (the quest completion call is trusted) and the photo check is the old rule-based stub.
+- Quest titles come from OpenStreetMap names: when a place has no English name the Georgian name shows in the English UI.
 - Not done yet: refresh tokens (access token lasts 7 days), email confirmation / password reset, login rate limiting, httpOnly-cookie auth (the JWT is in localStorage).
 - Production needs a real SQL Server (or Azure SQL) and a host for the API: change the connection string, `Cors:Origins` and secrets only.
 - The old Supabase project can be paused/deleted in its dashboard; `claude mcp remove supabase` removes the local connector.
