@@ -1,0 +1,43 @@
+{
+  "packageId": "com.lanternquest.app",
+  "host": "lanternquest.azurewebsites.net",
+  "name": "Lantern",
+  "launcherName": "Lantern",
+  "display": "standalone",
+  "orientation": "portrait",
+  "themeColor": "#2A3142",
+  "themeColorDark": "#2A3142",
+  "navigationColor": "#2A3142",
+  "navigationColorDark": "#2A3142",
+  "navigationDividerColor": "#2A3142",
+  "navigationDividerColorDark": "#2A3142",
+  "backgroundColor": "#2A3142",
+  "enableNotifications": false,
+  "startUrl": "/?source=android",
+  "iconUrl": "https://lanternquest.azurewebsites.net/icons/icon-512.png",
+  "maskableIconUrl": "https://lanternquest.azurewebsites.net/icons/icon-maskable-512.png",
+  "splashScreenFadeOutDuration": 300,
+  "signingKey": {
+    "path": "C:\\Users\\datog\\lantern-android-keys\\lantern.keystore",
+    "alias": "lantern"
+  },
+  "appVersionName": "1.0.0",
+  "appVersionCode": 1,
+  "shortcuts": [],
+  "generatorApp": "bubblewrap-cli",
+  "webManifestUrl": "https://lanternquest.azurewebsites.net/manifest.webmanifest",
+  "fallbackType": "customtabs",
+  "features": {},
+  "alphaDependencies": {
+    "enabled": false
+  },
+  "enableSiteSettingsShortcut": true,
+  "isChromeOSOnly": false,
+  "isMetaQuest": false,
+  "fullScopeUrl": "https://lanternquest.azurewebsites.net/",
+  "minSdkVersion": 24,
+  "fingerprints": [],
+  "additionalTrustedOrigins": [],
+  "retainedBundles": [],
+  "appVersion": "1.0.0"
+}

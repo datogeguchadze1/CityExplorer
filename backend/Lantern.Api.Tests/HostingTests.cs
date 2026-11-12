@@ -173,6 +173,22 @@ public class HealthTests(LanternFactory factory) : IClassFixture<LanternFactory>
     }
 
     [Fact]
+    public async Task The_android_app_link_names_the_app_and_its_signing_key()
+    {
+        var response = await factory.NewClient().GetAsync("/.well-known/assetlinks.json");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/json", response.Content.Headers.ContentType!.MediaType);
+        using var doc = System.Text.Json.JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var entry = doc.RootElement[0];
+        Assert.Equal("delegate_permission/common.handle_all_urls", entry.GetProperty("relation")[0].GetString());
+        var target = entry.GetProperty("target");
+        Assert.Equal("android_app", target.GetProperty("namespace").GetString());
+        Assert.Equal("com.lanternquest.app", target.GetProperty("package_name").GetString());
+        Assert.Matches("^([0-9A-F]{2}:){31}[0-9A-F]{2}$", target.GetProperty("sha256_cert_fingerprints")[0].GetString());
+    }
+
+    [Fact]
     public async Task Without_a_built_website_the_root_is_simply_not_found()
     {
         // In development the website is served by Vite, not by the API.

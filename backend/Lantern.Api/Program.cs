@@ -295,6 +295,23 @@ app.UseAuthorization();
 app.UseRateLimiter();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
+
+// Digital Asset Links: tells Android that the Lantern app (android/, signed with our key) belongs to this website, so it opens
+// full screen without a browser address bar. Served from settings because ASP.NET's file provider hides "dot" folders.
+app.MapGet("/.well-known/assetlinks.json", (IConfiguration config) =>
+{
+    var package = config["Android:PackageName"];
+    var fingerprints = config.GetSection("Android:Sha256Fingerprints").Get<string[]>() ?? [];
+    if (string.IsNullOrWhiteSpace(package) || fingerprints.Length == 0) return Results.NotFound();
+    return Results.Json(new[]
+    {
+        new
+        {
+            relation = new[] { "delegate_permission/common.handle_all_urls" },
+            target = new { @namespace = "android_app", package_name = package, sha256_cert_fingerprints = fingerprints },
+        },
+    });
+}).AllowAnonymous();
 app.MapGet("/health/ready", async (LanternDbContext db, CancellationToken ct) =>
     await db.Database.CanConnectAsync(ct)
         ? Results.Ok(new { status = "ready" })
