@@ -98,6 +98,7 @@ builder.Services.AddScoped<RefreshService>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddOptions<RetentionOptions>().Bind(builder.Configuration.GetSection("Retention"));
 builder.Services.AddScoped<RetentionJob>();
+builder.Services.AddSingleton<RetentionTrigger>();
 builder.Services.AddHostedService<RetentionWorker>();
 
 // ---- proof photos: storage, the check, and the service that ties them together ----
@@ -244,8 +245,36 @@ var app = builder.Build();
 
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
-    using var scope = app.Services.CreateScope();
-    scope.ServiceProvider.GetRequiredService<LanternDbContext>().Database.Migrate();
+    // Never let an unreachable database stop the app from starting (the free Azure SQL offer is paused once its monthly
+    // allowance is used up). The app comes up, /health/ready says 503, and the update is retried in the background.
+    var startupLog = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Startup");
+    bool TryMigrate()
+    {
+        try
+        {
+            using var scope = app.Services.CreateScope();
+            scope.ServiceProvider.GetRequiredService<LanternDbContext>().Database.Migrate();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            startupLog.LogError(ex, "Could not update the database at startup; will retry");
+            return false;
+        }
+    }
+
+    if (!TryMigrate())
+    {
+        _ = Task.Run(async () =>
+        {
+            foreach (var minutes in new[] { 1, 5, 15, 30, 60 })
+            {
+                await Task.Delay(TimeSpan.FromMinutes(minutes));
+                if (TryMigrate()) return;
+            }
+            while (!TryMigrate()) await Task.Delay(TimeSpan.FromHours(1));
+        });
+    }
 }
 
 // Unexpected errors become a clean 500 (ProblemDetails), but a request the client got wrong
@@ -262,6 +291,13 @@ app.Use(async (context, next) =>
     await next();
 });
 app.UseResponseCompression();
+
+// A real player is using the API, so the database is awake anyway: let the daily clean-up run now if it is due.
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/api")) context.RequestServices.GetRequiredService<RetentionTrigger>().Nudge();
+    await next();
+});
 
 // The website (built by "npm run build", copied into wwwroot at deploy time) is served by the same app as the API,
 // so the browser sees one address: no cross-site cookies, no CORS.

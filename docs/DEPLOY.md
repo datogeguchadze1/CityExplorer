@@ -31,6 +31,14 @@ half a minute); `-FreeOnly` makes the script stop instead of ever creating a pai
 * **Zip files built in Windows PowerShell store `\` in folder paths** and the Linux web app then sees one odd file name; `deploy.ps1`
   builds the zip entry by entry with `/`.
 * The app only looks for its website files at start-up, so the deploy script restarts it after uploading.
+* **The free database only allows about 55 awake hours a month** (100,000 vCore-seconds at 0.5 vCore), it stays awake 60 minutes
+  after the last query, and that delay cannot be shortened on the free offer. Anything that queries it on a timer burns the
+  allowance: the first live version pointed Azure's every-minute health check at `/health/ready` (which queries the database) and
+  used the whole month in about two days; the database was then paused until the next month and the app crashed at start-up.
+  Now: the health check uses `/health` (no database), the daily photo clean-up only runs when players are using the app anyway,
+  and the app starts (and retries the database update in the background) even when the database cannot be reached.
+  Check the allowance with `az monitor metrics list --resource <db id> --metric free_amount_remaining`. When it runs out the choice is to
+  wait for the next month or switch the database to "continue and bill the overage" (paid from the free trial credit while it lasts).
 * Basic-auth file access (Kudu) is off on new apps; to look inside the app use a bearer token:
   `az account get-access-token --resource https://management.azure.com/` against `https://<name>.scm.azurewebsites.net/api/vfs/site/wwwroot/`.
 

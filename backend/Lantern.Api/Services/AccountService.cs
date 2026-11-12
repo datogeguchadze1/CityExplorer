@@ -125,21 +125,47 @@ public sealed class RetentionJob(
     }
 }
 
-public sealed class RetentionWorker(IServiceScopeFactory scopes, ILogger<RetentionWorker> log) : BackgroundService
+/// <summary>
+/// Real player traffic "nudges" this; the clean-up then runs at most once a day, while the database is awake anyway.
+/// It never wakes the database on a timer: the free Azure SQL offer pauses after an hour of quiet and only allows about
+/// 55 awake hours a month, so a timer would spend that allowance on its own.
+/// </summary>
+public sealed class RetentionTrigger
 {
+    private readonly SemaphoreSlim _signal = new(0, 1);
+
+    public void Nudge()
+    {
+        if (_signal.CurrentCount == 0)
+        {
+            try { _signal.Release(); } catch (SemaphoreFullException) { /* already nudged */ }
+        }
+    }
+
+    public Task WaitAsync(CancellationToken ct) => _signal.WaitAsync(ct);
+}
+
+public sealed class RetentionWorker(
+    IServiceScopeFactory scopes, RetentionTrigger trigger, TimeProvider clock, ILogger<RetentionWorker> log) : BackgroundService
+{
+    public static readonly TimeSpan Interval = TimeSpan.FromHours(24);
+    private DateTimeOffset? _lastRun;
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        await Task.Delay(TimeSpan.FromMinutes(1), stoppingToken).ConfigureAwait(false);
         while (!stoppingToken.IsCancellationRequested)
         {
             try
             {
+                await trigger.WaitAsync(stoppingToken).ConfigureAwait(false);
+                var now = clock.GetUtcNow();
+                if (_lastRun is { } last && now - last < Interval) continue;
+                _lastRun = now;
                 using var scope = scopes.CreateScope();
                 await scope.ServiceProvider.GetRequiredService<RetentionJob>().RunOnceAsync(stoppingToken);
             }
             catch (OperationCanceledException) { return; }
             catch (Exception ex) { log.LogError(ex, "Retention run failed"); }
-            await Task.Delay(TimeSpan.FromHours(6), stoppingToken).ConfigureAwait(false);
         }
     }
 }

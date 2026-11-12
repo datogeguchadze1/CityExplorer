@@ -161,7 +161,9 @@ Invoke-Az webapp config set -g $rg -n $Name --always-on ($Sku -ne 'F1').ToString
   --min-tls-version 1.2 --ftps-state Disabled | Out-Null
 $appId = (Invoke-Az webapp show -g $rg -n $Name).id
 try {
-  Invoke-Az resource update --ids "$appId/config/web" --set properties.healthCheckPath=/health/ready | Out-Null
+  # /health, NOT /health/ready: Azure pings this every minute, and a check that touches the database keeps the free
+  # serverless database awake around the clock, which uses up its monthly free allowance in about two days.
+  Invoke-Az resource update --ids "$appId/config/web" --set properties.healthCheckPath=/health | Out-Null
 } catch {
   Write-Warning "Could not set the health check (the free plan may not support it): $($_.Exception.Message.Split("`n")[0])"
 }
