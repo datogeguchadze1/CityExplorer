@@ -1,7 +1,7 @@
 name: CI
 
 # Runs on every push and pull request: the API tests (against a real SQL Server), then type check, lint and a production
-# build of the website. Nothing here touches Azure.
+# build of the website. A push to main that passes them all then calls deploy.yml.
 on:
   push:
     branches: [main]
@@ -59,3 +59,11 @@ jobs:
         run: npm run lint
       - name: Production build
         run: npm run build:web
+
+  # After a push to main whose checks all passed, deploy (deploy.yml decides whether anything live changed).
+  deploy:
+    name: Deploy
+    needs: [backend, frontend]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/deploy.yml
+    secrets: inherit

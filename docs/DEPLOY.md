@@ -102,7 +102,11 @@ Plus the Anthropic photo checks (cents per photo with Haiku). Delete everything 
 
 * From this machine: `./infra/deploy.ps1 -Name lanterndg`.
 * From GitHub: add the repository secret `AZURE_WEBAPP_PUBLISH_PROFILE` (download it from the web app in the portal) and the
-  variable `AZURE_WEBAPP_NAME`, then run the *Deploy to Azure* workflow by hand. The *CI* workflow runs the tests on every push.
+  variable `AZURE_WEBAPP_NAME` (*Settings > Secrets and variables > Actions*). From then on every push to `main` whose tests pass
+  deploys by itself (the *CI* workflow calls *Deploy to Azure*), unless the push changed nothing the live app is made of (docs,
+  tests, `android/`, `infra/`). Without the secret the deploy step is skipped, not failed. *Deploy to Azure* can still be run
+  by hand from the Actions tab. Each deploy restarts the app and wakes the free database for about an hour, so merge in
+  batches rather than one tiny change at a time. The check after a deploy calls `/health`, which does not touch the database.
 * Database changes are applied automatically when the new version starts.
 
 ## Good to know

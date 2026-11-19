@@ -1,9 +1,18 @@
 name: Deploy to Azure
 
 # Builds the website, publishes the API with the website inside it, and uploads that to the Azure web app.
-# It only runs when you start it by hand (Actions tab, "Run workflow"), after the one-time setup in docs/DEPLOY.md.
+#
+# Two ways in:
+# - automatically from CI (ci.yml) after a push to main whose tests passed. It is skipped when the push changed
+#   nothing the live app is made of (docs, tests, android/, infra/ ...), because every deploy restarts the app and
+#   the start-up migration check wakes the free Azure SQL database for about an hour of its ~55 h monthly allowance.
+#   It is also skipped (not failed) while the AZURE_WEBAPP_PUBLISH_PROFILE secret is not set up yet.
+# - by hand: Actions tab, "Deploy to Azure", "Run workflow". This always deploys.
+#
+# One-time setup: docs/DEPLOY.md (secret AZURE_WEBAPP_PUBLISH_PROFILE, variable AZURE_WEBAPP_NAME).
 on:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
@@ -13,7 +22,44 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  decide:
+    name: Decide whether to deploy
+    runs-on: ubuntu-latest
+    outputs:
+      deploy: ${{ steps.decide.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: decide
+        env:
+          HAS_PROFILE: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE != '' }}
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$HAS_PROFILE" != "true" ]; then
+            echo "::notice::Deploy skipped: the AZURE_WEBAPP_PUBLISH_PROFILE secret is not set (see docs/DEPLOY.md)."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # Pushes to main: deploy only when files that end up in the live app changed.
+          if [ -z "$BEFORE" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          changed=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+          echo "Changed files:"; echo "$changed"
+          if echo "$changed" | grep -qE '^(src/|public/|scripts/build-web\.mjs|backend/Lantern\.Api/|package(-lock)?\.json$|vite\.config\.ts$|tsconfig\.json$|components\.json$)'; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Deploy skipped: nothing in this push changes the live app."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+
   deploy:
+    needs: decide
+    if: needs.decide.outputs.deploy == 'true'
     runs-on: ubuntu-latest
     environment: production
     steps:
@@ -42,10 +88,12 @@ jobs:
           publish-profile: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
           package: publish
 
+      # /health does not touch the database (/health/ready does), so checking does not spend the free SQL allowance.
       - name: Check it is up
         run: |
+          base="https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net"
           for i in 1 2 3 4 5 6 7 8 9 10; do
-            if curl -fsS "https://${{ vars.AZURE_WEBAPP_NAME }}.azurewebsites.net/health/ready"; then exit 0; fi
-            echo "not ready yet, waiting..."; sleep 15
+            if curl -fsS "$base/health" && curl -fsS -o /dev/null "$base/"; then exit 0; fi
+            echo "not up yet, waiting..."; sleep 15
           done
-          echo "The app did not become ready"; exit 1
+          echo "The app did not come up"; exit 1
