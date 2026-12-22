@@ -36,3 +36,6 @@ dist-ssr
 
 # the backend solution file is part of the project
 !backend/Lantern.sln
+
+.vercel
+.env*
