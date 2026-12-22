@@ -15,12 +15,12 @@ using Microsoft.Extensions.Time.Testing;
 namespace Lantern.Api.Tests;
 
 /// <summary>
-/// Starts the real API against a throwaway LocalDB database (Lantern_Test_&lt;guid&gt;) that is deleted afterwards,
+/// Starts the real API against a throwaway PostgreSQL database (lantern_test_&lt;guid&gt;) that is deleted afterwards,
 /// so tests never touch the development database.
 /// </summary>
 public class LanternFactory : WebApplicationFactory<Program>
 {
-    private readonly string _database = $"Lantern_Test_{Guid.NewGuid():N}";
+    private readonly string _database = $"lantern_test_{Guid.NewGuid():N}";
 
     public const string AllowedOrigin = "http://localhost:3001";
     public const string TestJwtKey = "test-only-signing-key-that-is-at-least-32-bytes-long";
@@ -41,13 +41,13 @@ public class LanternFactory : WebApplicationFactory<Program>
     public ErrorLog ServerErrors { get; } = new();
 
     /// <summary>
-    /// LocalDB on a Windows machine by default. In the build pipeline (Linux, no LocalDB) set LANTERN_TEST_SQL to a connection
-    /// string for a SQL Server without a database name, e.g. "Server=localhost,1433;User Id=sa;Password=...;TrustServerCertificate=True".
+    /// The database from docker-compose.yml by default. Set LANTERN_TEST_DB to a connection string without a database name
+    /// to use another PostgreSQL server. Never point it at a real Supabase project.
     /// </summary>
     private static string ConnectionString(string database) =>
-        Environment.GetEnvironmentVariable("LANTERN_TEST_SQL") is { Length: > 0 } server
-            ? $"{server.TrimEnd(';')};Database={database};MultipleActiveResultSets=True"
-            : $"Server=(localdb)\\MSSQLLocalDB;Database={database};Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=True";
+        (Environment.GetEnvironmentVariable("LANTERN_TEST_DB") is { Length: > 0 } server
+            ? server.TrimEnd(';')
+            : "Host=localhost;Port=5432;Username=postgres;Password=postgres") + $";Database={database};Maximum Pool Size=10";
 
     // An empty folder, so tests never depend on a website build that happens to sit in the API's wwwroot.
     private readonly string _emptySite = Directory.CreateDirectory(Path.Combine(Path.GetTempPath(), $"lantern-empty-site-{Guid.NewGuid():N}")).FullName;

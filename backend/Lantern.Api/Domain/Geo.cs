@@ -38,4 +38,8 @@ public static class GeorgiaTime
 
     public static DateOnly Today(TimeProvider clock) =>
         DateOnly.FromDateTime(clock.GetUtcNow().UtcDateTime + Offset);
+
+    /// <summary>The moment a Georgian day begins, in UTC (marked as UTC: PostgreSQL refuses times of an unknown kind).</summary>
+    public static DateTime StartOfDayUtc(DateOnly day) =>
+        day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc) - Offset;
 }

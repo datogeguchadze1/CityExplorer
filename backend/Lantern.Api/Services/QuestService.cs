@@ -3,8 +3,8 @@ using System.Text;
 using Lantern.Api.Data;
 using Lantern.Api.Data.Entities;
 using Lantern.Api.Domain;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Lantern.Api.Services;
 
@@ -122,10 +122,10 @@ public sealed class QuestService(LanternDbContext db, TimeProvider clock)
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (Exception ex) when (HasSqlError(ex, 2601, 2627, 1205))
+        catch (Exception ex) when (HasSqlError(ex, PostgresErrorCodes.UniqueViolation, PostgresErrorCodes.DeadlockDetected))
         {
             conflict = true;
-            // A parallel first request got there first (duplicate key), or SQL Server chose this one as the loser of a
+            // A parallel first request got there first (duplicate key), or the database chose this one as the loser of a
             // deadlock between them. Either way the other request is creating today's quests: forget ours and read theirs
             // (the read waits for their commit). EF may wrap the SQL error, so look through the whole chain.
             db.ChangeTracker.Clear();
@@ -134,10 +134,10 @@ public sealed class QuestService(LanternDbContext db, TimeProvider clock)
         return (await LoadAsync(userId, today, ct), conflict);
     }
 
-    private static bool HasSqlError(Exception ex, params int[] numbers)
+    private static bool HasSqlError(Exception ex, params string[] codes)
     {
         for (var e = ex; e is not null; e = e.InnerException!)
-            if (e is SqlException sql && numbers.Contains(sql.Number)) return true;
+            if (e is PostgresException sql && codes.Contains(sql.SqlState)) return true;
         return false;
     }
 

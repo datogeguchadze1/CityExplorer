@@ -108,7 +108,7 @@ public sealed class SubmissionService(
         // 4. the AI check, with a daily spending cap
         if (verifier.Name == AnthropicPhotoVerifier.VerifierName)
         {
-            var startOfDayUtc = today.ToDateTime(TimeOnly.MinValue) - GeorgiaTime.Offset;
+            var startOfDayUtc = GeorgiaTime.StartOfDayUtc(today);
             var usedToday = await db.Submissions.CountAsync(s => s.VerifiedBy == verifier.Name && s.CreatedAt >= startOfDayUtc, ct);
             if (usedToday >= o.DailyAiLimit)
             {
@@ -148,7 +148,7 @@ public sealed class SubmissionService(
 
             // Lock this player's row: two quests approved at the same moment must not overwrite each other's points.
             var profile = await db.Profiles
-                .FromSqlInterpolated($"SELECT * FROM PlayerProfiles WITH (UPDLOCK, ROWLOCK) WHERE UserId = {userId}")
+                .FromSqlInterpolated($"""SELECT * FROM lantern."PlayerProfiles" WHERE "UserId" = {userId} FOR UPDATE""")
                 .FirstAsync(ct);
 
             var now = DateTime.UtcNow;

@@ -73,8 +73,8 @@ public sealed class LeaderboardService(LanternDbContext db, TimeProvider clock)
                 (from, to) = (season.StartsOn, season.EndsOn);
             }
 
-            var fromUtc = from.ToDateTime(TimeOnly.MinValue) - GeorgiaTime.Offset;
-            var toUtc = to.AddDays(1).ToDateTime(TimeOnly.MinValue) - GeorgiaTime.Offset;
+            var fromUtc = GeorgiaTime.StartOfDayUtc(from);
+            var toUtc = GeorgiaTime.StartOfDayUtc(to.AddDays(1));
             var sums = db.Completions.AsNoTracking()
                 .Where(c => c.CompletedAt >= fromUtc && c.CompletedAt < toUtc)
                 .GroupBy(c => c.UserId)

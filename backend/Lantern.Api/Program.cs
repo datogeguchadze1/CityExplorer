@@ -1,7 +1,4 @@
 using System.Text;
-using Azure.Identity;
-using Azure.Monitor.OpenTelemetry.AspNetCore;
-using Azure.Storage.Blobs;
 using Lantern.Api.Auth;
 using Lantern.Api.Data;
 using Lantern.Api.Data.Entities;
@@ -19,6 +16,8 @@ using Microsoft.AspNetCore.ResponseCompression;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
@@ -26,16 +25,20 @@ using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Vercel (and most container hosts) say which port to listen on through PORT.
+if (Environment.GetEnvironmentVariable("PORT") is { Length: > 0 } port)
+    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+
 // NOTE: settings are read lazily (inside option/DbContext callbacks) rather than here, so that
 // configuration supplied later (user secrets, environment, test overrides) is always honoured.
 
 builder.Services.AddOpenApi();
 
-// ---- running behind Azure's front end: honour its X-Forwarded-* headers (real client IP, https) ----
+// ---- running behind Vercel's front end: honour its X-Forwarded-* headers (real client IP, https) ----
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    // Azure App Service is the only thing in front of the app; its address is not fixed, so trust the first hop.
+    // Vercel is the only thing in front of the app; its address is not fixed, so trust the first hop.
     options.ForwardLimit = builder.Configuration.GetValue("Hosting:ForwardLimit", 1);
     options.KnownIPNetworks.Clear();
     options.KnownProxies.Clear();
@@ -51,14 +54,13 @@ builder.Services.AddResponseCompression(options =>
 // ---- the keys behind email links live in the database (so links work after a restart / on a second server) ----
 builder.Services.AddDataProtection().SetApplicationName("Lantern").PersistKeysToDbContext<LanternDbContext>();
 
-// ---- logs and metrics in Azure Application Insights, when its connection string is set ----
-if (!string.IsNullOrWhiteSpace(builder.Configuration["APPLICATIONINSIGHTS_CONNECTION_STRING"]))
-    builder.Services.AddOpenTelemetry().UseAzureMonitor();
 builder.Services.AddProblemDetails();
 
 // ---- database ----
 builder.Services.AddDbContext<LanternDbContext>((sp, options) =>
-    options.UseSqlServer(sp.GetRequiredService<IConfiguration>().GetConnectionString("Default")));
+    options.UseNpgsql(
+        PostgresConnection.Prepare(sp.GetRequiredService<IConfiguration>().GetConnectionString("Default")),
+        npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", LanternDbContext.Schema)));
 
 // ---- accounts (Identity core: users + password hashing + lockout, no cookies/UI) ----
 builder.Services
@@ -98,25 +100,15 @@ builder.Services.AddScoped<RefreshService>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.AddOptions<RetentionOptions>().Bind(builder.Configuration.GetSection("Retention"));
 builder.Services.AddScoped<RetentionJob>();
-builder.Services.AddSingleton<RetentionTrigger>();
-builder.Services.AddHostedService<RetentionWorker>();
 
 // ---- proof photos: storage, the check, and the service that ties them together ----
 builder.Services.AddOptions<VerificationOptions>().Bind(builder.Configuration.GetSection("Verification"));
+builder.Services.AddOptions<SupabaseStorageOptions>().Bind(builder.Configuration.GetSection("Storage:Supabase"));
+builder.Services.AddHttpClient(SupabasePhotoStore.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(30));
 builder.Services.AddSingleton<IPhotoStore>(sp =>
-{
-    var config = sp.GetRequiredService<IConfiguration>();
-    if (!string.Equals(config["Storage:Provider"], "AzureBlob", StringComparison.OrdinalIgnoreCase))
-        return ActivatorUtilities.CreateInstance<LocalDiskPhotoStore>(sp); // development: a folder on disk
-
-    var blob = config.GetSection("Storage:Blob");
-    var service = !string.IsNullOrWhiteSpace(blob["ConnectionString"])
-        ? new BlobServiceClient(blob["ConnectionString"])
-        : new BlobServiceClient(
-            new Uri($"https://{blob["Account"] ?? throw new InvalidOperationException("Storage:Blob:Account is not set.")}.blob.core.windows.net"),
-            new DefaultAzureCredential()); // the app's managed identity
-    return new AzureBlobPhotoStore(service.GetBlobContainerClient(blob["Container"] ?? "photos"));
-});
+    string.Equals(sp.GetRequiredService<IConfiguration>()["Storage:Provider"], "Supabase", StringComparison.OrdinalIgnoreCase)
+        ? ActivatorUtilities.CreateInstance<SupabasePhotoStore>(sp)
+        : ActivatorUtilities.CreateInstance<LocalDiskPhotoStore>(sp)); // development: a folder on disk
 builder.Services.AddSingleton<IPhotoVerifier>(sp =>
 {
     var key = sp.GetRequiredService<IConfiguration>()["Anthropic:ApiKey"];
@@ -245,15 +237,19 @@ var app = builder.Build();
 
 if (app.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {
-    // Never let an unreachable database stop the app from starting (the free Azure SQL offer is paused once its monthly
-    // allowance is used up). The app comes up, /health/ready says 503, and the update is retried in the background.
+    // Never let an unreachable database stop the app from starting (a free Supabase project is paused after a week
+    // without use). The app comes up, /health/ready says 503, and the update is retried in the background.
     var startupLog = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Startup");
     bool TryMigrate()
     {
         try
         {
             using var scope = app.Services.CreateScope();
-            scope.ServiceProvider.GetRequiredService<LanternDbContext>().Database.Migrate();
+            var database = scope.ServiceProvider.GetRequiredService<LanternDbContext>().Database;
+            // Containers start often (after every quiet spell), so only take the migration lock when there is something to do.
+            // A database that does not exist yet (tests, first local run) cannot be asked what is pending: Migrate creates it.
+            if (!database.GetService<IRelationalDatabaseCreator>().Exists() || database.GetPendingMigrations().Any())
+                database.Migrate();
             return true;
         }
         catch (Exception ex)
@@ -291,13 +287,6 @@ app.Use(async (context, next) =>
     await next();
 });
 app.UseResponseCompression();
-
-// A real player is using the API, so the database is awake anyway: let the daily clean-up run now if it is due.
-app.Use(async (context, next) =>
-{
-    if (context.Request.Path.StartsWithSegments("/api")) context.RequestServices.GetRequiredService<RetentionTrigger>().Nudge();
-    await next();
-});
 
 // The website (built by "npm run build", copied into wwwroot at deploy time) is served by the same app as the API,
 // so the browser sees one address: no cross-site cookies, no CORS.
@@ -360,6 +349,7 @@ app.MapSubmissionEndpoints();
 app.MapAdminEndpoints();
 app.MapLeaderboardEndpoints();
 app.MapTourEndpoints();
+app.MapCronEndpoints();
 
 // An unknown API address is a 404, never the website.
 app.Map("/api/{**rest}", () => Results.NotFound()).AllowAnonymous();
