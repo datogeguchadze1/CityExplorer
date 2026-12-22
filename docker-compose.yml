@@ -1,0 +1,26 @@
+# Local PostgreSQL for development and the backend tests (the same major version Supabase runs).
+# Start it with:  docker compose up -d      Stop it with:  docker compose down   (data is kept in the "lantern-pg" volume)
+# Only reachable from this computer (127.0.0.1); the password is for local development only.
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: lantern-postgres
+    restart: unless-stopped
+    # The tests run many throwaway databases side by side, each with its own connection pool.
+    command: ["postgres", "-c", "max_connections=300"]
+    environment:
+      POSTGRES_USER: lantern
+      POSTGRES_PASSWORD: lantern-dev
+      POSTGRES_DB: lantern
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - lantern-pg:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lantern -d lantern"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  lantern-pg:

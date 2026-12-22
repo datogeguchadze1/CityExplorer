@@ -1,0 +1,13 @@
+# Vercel only builds the website (npm run build:vercel); the API runs on Azure.
+.env
+.env.*
+!.env.example
+backend/
+android/
+infra/
+docs/
+.github/
+.output/
+node_modules/
+car-site/
+*.zip

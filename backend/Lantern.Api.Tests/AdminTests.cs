@@ -115,6 +115,11 @@ public class AdminTests(AdminFactory factory) : IClassFixture<AdminFactory>
 
         var list = (await admin.Client.GetFromJsonAsync<AdminPlacesResponse>($"/api/admin/places?q={Uri.EscapeDataString(title)}"))!;
         Assert.Contains(list.Items, p => p.Id == place.Id);
+        // The search ignores case, and a % typed into it is a plain character, not "anything".
+        var upper = (await admin.Client.GetFromJsonAsync<AdminPlacesResponse>($"/api/admin/places?q={Uri.EscapeDataString(title.ToUpperInvariant())}"))!;
+        Assert.Contains(upper.Items, p => p.Id == place.Id);
+        var wildcard = (await admin.Client.GetFromJsonAsync<AdminPlacesResponse>($"/api/admin/places?q={Uri.EscapeDataString("Corner%" + title[^4..])}"))!;
+        Assert.DoesNotContain(wildcard.Items, p => p.Id == place.Id);
 
         var edit = await admin.Client.PutAsJsonAsync($"/api/admin/places/{place.Id}", ValidPlace(title) with { RadiusMeters = 150, Category = "food" });
         Assert.Equal(HttpStatusCode.OK, edit.StatusCode);

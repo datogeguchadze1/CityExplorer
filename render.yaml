@@ -1,0 +1,44 @@
+# Render Blueprint for the Lantern API (Docker, free plan). The website is on Vercel and forwards /api here.
+# In Render: New > Blueprint > this repository. Values marked "sync: false" are asked for once in Render's dashboard and
+# never live in git.
+services:
+  - type: web
+    name: lantern-api
+    runtime: docker
+    plan: free
+    region: frankfurt # next to the Supabase project (eu-central-1)
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health # never touches the database
+    autoDeploy: true
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      # Supabase: Connect > Session pooler (port 5432; Render has no IPv6 for the direct address). Paste the
+      # postgresql://... link with the database password filled in.
+      - key: ConnectionStrings__Default
+        sync: false
+      - key: Jwt__Key
+        generateValue: true
+      - key: Storage__Supabase__Url
+        value: https://kxlznuojhkubqppwxklq.supabase.co
+      # Supabase: Project Settings > API Keys > Secret key (sb_secret_...). Server only.
+      - key: Storage__Supabase__SecretKey
+        sync: false
+      # The website's address on Vercel (allowed origin, and where email links point).
+      - key: Cors__Origins__0
+        value: https://lanternquest.vercel.app
+      - key: App__FrontendUrl
+        value: https://lanternquest.vercel.app
+      - key: Admin__Email
+        sync: false
+      # Optional: the AI photo check (without it, photo proofs answer 503 in production) and email sending.
+      - key: Anthropic__ApiKey
+        sync: false
+      - key: Email__Smtp__Host
+        sync: false
+      - key: Email__Smtp__Username
+        sync: false
+      - key: Email__Smtp__Password
+        sync: false
+      - key: Email__Smtp__From
+        sync: false

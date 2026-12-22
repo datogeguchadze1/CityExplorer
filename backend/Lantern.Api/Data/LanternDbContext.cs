@@ -23,9 +23,28 @@ public class LanternDbContext(DbContextOptions<LanternDbContext> options)
     public DbSet<Tour> Tours => Set<Tour>();
     public DbSet<TourStop> TourStops => Set<TourStop>();
 
+    /// <summary>The PostgreSQL schema that holds every table (not "public", which Supabase exposes through its Data API).</summary>
+    public const string Schema = "lantern";
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configuration)
+    {
+        // Every stored time is UTC (the columns are "timestamp with time zone"). PostgreSQL refuses a DateTime whose Kind is
+        // not Utc, but date maths such as "midnight in Georgia minus 4 hours" produces Unspecified ones: treat those as UTC,
+        // as SQL Server did, and give times read back Kind=Utc.
+        configuration.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        configuration.Properties<DateTime?>().HaveConversion<UtcDateTimeConverter>();
+    }
+
+    private sealed class UtcDateTimeConverter() : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime, DateTime>(
+        v => v.Kind == DateTimeKind.Utc ? v : v.Kind == DateTimeKind.Local ? v.ToUniversalTime() : DateTime.SpecifyKind(v, DateTimeKind.Utc),
+        v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.HasDefaultSchema(Schema);
+        // Case-insensitive text, so "Dato" and "dato" count as the same nickname.
+        builder.HasPostgresExtension("citext");
 
         builder.Entity<Place>(e =>
         {
@@ -42,9 +61,9 @@ public class LanternDbContext(DbContextOptions<LanternDbContext> options)
             e.Property(p => p.HintEn).HasMaxLength(400);
             e.Property(p => p.Category).HasMaxLength(32).IsRequired();
             // An OpenStreetMap element is imported once; curated places have no OsmId.
-            e.HasIndex(p => new { p.Source, p.OsmId }).IsUnique().HasFilter("[OsmId] IS NOT NULL");
+            e.HasIndex(p => new { p.Source, p.OsmId }).IsUnique().HasFilter("\"OsmId\" IS NOT NULL");
             e.Property(p => p.SeedKey).HasMaxLength(64);
-            e.HasIndex(p => p.SeedKey).IsUnique().HasFilter("[SeedKey] IS NOT NULL");
+            e.HasIndex(p => p.SeedKey).IsUnique().HasFilter("\"SeedKey\" IS NOT NULL");
             e.HasIndex(p => new { p.IsActive, p.Lat, p.Lng });
             e.HasIndex(p => new { p.CityId, p.IsActive });
         });
@@ -132,19 +151,19 @@ public class LanternDbContext(DbContextOptions<LanternDbContext> options)
 
         builder.Entity<PlayerProfile>(e =>
         {
-            e.ToTable("PlayerProfiles", t => t.HasCheckConstraint("CK_PlayerProfiles_Nickname_Length", "[Nickname] IS NULL OR LEN([Nickname]) >= 3"));
+            e.ToTable("PlayerProfiles", t => t.HasCheckConstraint("CK_PlayerProfiles_Nickname_Length", "\"Nickname\" IS NULL OR char_length(\"Nickname\") BETWEEN 3 AND 20"));
             e.HasKey(p => p.UserId);
             e.HasOne(p => p.User)
                 .WithOne(u => u.Profile)
                 .HasForeignKey<PlayerProfile>(p => p.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            e.Property(p => p.Nickname).HasMaxLength(20);
+            e.Property(p => p.Nickname).HasColumnType("citext"); // citext has no length; the check constraint keeps it to 3-20
             e.Property(p => p.CityId).HasMaxLength(32).IsRequired();
             e.Property(p => p.Km).HasPrecision(8, 1);
 
-            // Unique ignoring case (SQL Server's default collation is case-insensitive), but only when set.
-            e.HasIndex(p => p.Nickname).IsUnique().HasFilter("[Nickname] IS NOT NULL");
+            // Unique ignoring case (the column is citext), but only when set.
+            e.HasIndex(p => p.Nickname).IsUnique().HasFilter("\"Nickname\" IS NOT NULL");
             e.HasIndex(p => new { p.CityId, p.Points });
         });
 

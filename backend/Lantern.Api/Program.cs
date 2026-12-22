@@ -31,11 +31,12 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddOpenApi();
 
-// ---- running behind Azure's front end: honour its X-Forwarded-* headers (real client IP, https) ----
+// ---- running behind proxies: honour their X-Forwarded-* headers (real client IP, https) ----
+// Production: browser -> Vercel (forwards /api) -> Render -> this app, so Hosting:ForwardLimit is 2 there.
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    // Azure App Service is the only thing in front of the app; its address is not fixed, so trust the first hop.
+    // The proxies' addresses are not fixed, so trust the configured number of hops.
     options.ForwardLimit = builder.Configuration.GetValue("Hosting:ForwardLimit", 1);
     options.KnownIPNetworks.Clear();
     options.KnownProxies.Clear();
@@ -56,9 +57,13 @@ if (!string.IsNullOrWhiteSpace(builder.Configuration["APPLICATIONINSIGHTS_CONNEC
     builder.Services.AddOpenTelemetry().UseAzureMonitor();
 builder.Services.AddProblemDetails();
 
-// ---- database ----
+// ---- database: PostgreSQL (Docker locally, Supabase in production) ----
+// Every table lives in the "lantern" schema, never "public": Supabase's Data API publishes the "public" schema to anyone
+// holding the project's anon key, and these tables (password hashes, sessions, GPS) must only be reachable through this API.
 builder.Services.AddDbContext<LanternDbContext>((sp, options) =>
-    options.UseSqlServer(sp.GetRequiredService<IConfiguration>().GetConnectionString("Default")));
+    options.UseNpgsql(
+        PostgresConnection.Normalize(sp.GetRequiredService<IConfiguration>().GetConnectionString("Default")),
+        npgsql => npgsql.MigrationsHistoryTable("__EFMigrationsHistory", LanternDbContext.Schema)));
 
 // ---- accounts (Identity core: users + password hashing + lockout, no cookies/UI) ----
 builder.Services
@@ -106,7 +111,13 @@ builder.Services.AddOptions<VerificationOptions>().Bind(builder.Configuration.Ge
 builder.Services.AddSingleton<IPhotoStore>(sp =>
 {
     var config = sp.GetRequiredService<IConfiguration>();
-    if (!string.Equals(config["Storage:Provider"], "AzureBlob", StringComparison.OrdinalIgnoreCase))
+    var provider = config["Storage:Provider"];
+    if (string.Equals(provider, "Supabase", StringComparison.OrdinalIgnoreCase))
+        return new SupabasePhotoStore(
+            // One long-lived client (the store is a singleton); recycling connections keeps DNS changes visible.
+            new HttpClient(new SocketsHttpHandler { PooledConnectionLifetime = TimeSpan.FromMinutes(5) }) { Timeout = TimeSpan.FromSeconds(60) },
+            config.GetSection("Storage:Supabase").Get<SupabaseStorageOptions>() ?? new SupabaseStorageOptions());
+    if (!string.Equals(provider, "AzureBlob", StringComparison.OrdinalIgnoreCase))
         return ActivatorUtilities.CreateInstance<LocalDiskPhotoStore>(sp); // development: a folder on disk
 
     var blob = config.GetSection("Storage:Blob");

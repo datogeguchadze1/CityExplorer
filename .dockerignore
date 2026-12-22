@@ -1,0 +1,17 @@
+**/bin/
+**/obj/
+**/App_Data/
+backend/Lantern.Api/wwwroot/
+backend/Lantern.Api.Tests/
+node_modules/
+.output/
+src/
+public/
+android/
+docs/
+infra/
+scripts/
+.github/
+.env
+.env.*
+*.zip

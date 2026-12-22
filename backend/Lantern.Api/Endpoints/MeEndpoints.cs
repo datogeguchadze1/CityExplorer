@@ -4,7 +4,6 @@ using Lantern.Api.Data;
 using Lantern.Api.Domain;
 using Lantern.Api.Dtos;
 using Lantern.Api.Services;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace Lantern.Api.Endpoints;
@@ -94,9 +93,6 @@ public static class MeEndpoints
         return Results.NoContent();
     }
 
-    private static bool IsUniqueViolation(DbUpdateException ex) =>
-        ex.InnerException is SqlException { Number: 2601 or 2627 };
-
     private static async Task<IResult> PutNickname(
         NicknameRequest request, ClaimsPrincipal principal, LanternDbContext db, CancellationToken ct)
     {
@@ -106,7 +102,7 @@ public static class MeEndpoints
         if (!NicknameRules.IsValid(nickname))
             return Results.Problem(statusCode: 400, title: "Use 3 to 20 letters, numbers, spaces or underscores.");
 
-        // Friendly pre-check (case-insensitive under SQL Server's default collation); the unique index is the real guard.
+        // Friendly pre-check (case-insensitive: the column is citext); the unique index is the real guard.
         if (await db.Profiles.AnyAsync(p => p.Nickname == nickname && p.UserId != userId, ct))
             return Results.Problem(statusCode: 409, title: "That nickname is taken.");
 
@@ -116,7 +112,7 @@ public static class MeEndpoints
         {
             await db.SaveChangesAsync(ct);
         }
-        catch (DbUpdateException ex) when (IsUniqueViolation(ex))
+        catch (DbUpdateException ex) when (DbErrors.IsUniqueViolation(ex))
         {
             return Results.Problem(statusCode: 409, title: "That nickname is taken.");
         }

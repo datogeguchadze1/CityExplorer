@@ -10,7 +10,13 @@
 const VERSION = "v1";
 const SHELL_CACHE = `lantern-shell-${VERSION}`;
 const ASSET_CACHE = `lantern-assets-${VERSION}`;
-const STATIC = ["/favicon.svg", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png"];
+const STATIC = [
+  "/favicon.svg",
+  "/manifest.webmanifest",
+  "/icons/icon-192.png",
+  "/icons/icon-512.png",
+  "/icons/apple-touch-icon.png",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -48,7 +54,12 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return; // map tiles, fonts: left to the browser
-  if (url.pathname.startsWith("/api/") || url.pathname === "/health" || url.pathname.startsWith("/health/")) return; // never cached
+  if (
+    url.pathname.startsWith("/api/") ||
+    url.pathname === "/health" ||
+    url.pathname.startsWith("/health/")
+  )
+    return; // never cached
 
   // Pages: network first, last saved copy when offline.
   if (request.mode === "navigate") {
@@ -64,7 +75,13 @@ self.addEventListener("fetch", (event) => {
           return response;
         } catch {
           const cached = await caches.match("/");
-          return cached ?? new Response("Lantern is offline. Check your connection and try again.", { status: 503, headers: { "content-type": "text/plain; charset=utf-8" } });
+          return (
+            cached ??
+            new Response("Lantern is offline. Check your connection and try again.", {
+              status: 503,
+              headers: { "content-type": "text/plain; charset=utf-8" },
+            })
+          );
         }
       })(),
     );

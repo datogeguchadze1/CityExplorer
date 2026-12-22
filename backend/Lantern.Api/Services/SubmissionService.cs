@@ -148,7 +148,7 @@ public sealed class SubmissionService(
 
             // Lock this player's row: two quests approved at the same moment must not overwrite each other's points.
             var profile = await db.Profiles
-                .FromSqlInterpolated($"SELECT * FROM PlayerProfiles WITH (UPDLOCK, ROWLOCK) WHERE UserId = {userId}")
+                .FromSqlInterpolated($"""SELECT * FROM lantern."PlayerProfiles" WHERE "UserId" = {userId} FOR UPDATE""")
                 .FirstAsync(ct);
 
             var now = DateTime.UtcNow;

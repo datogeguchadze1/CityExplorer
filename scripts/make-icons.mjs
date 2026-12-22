@@ -46,7 +46,12 @@ const icons = [
 const port = 9400 + Math.floor(Math.random() * 100);
 const proc = spawn(
   browser,
-  ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${join(process.env.TEMP ?? "/tmp", `icons-${Date.now()}`)}`, "about:blank"],
+  [
+    "--headless=new",
+    `--remote-debugging-port=${port}`,
+    `--user-data-dir=${join(process.env.TEMP ?? "/tmp", `icons-${Date.now()}`)}`,
+    "about:blank",
+  ],
   { stdio: "ignore" },
 );
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -79,7 +84,12 @@ const send = (method, params = {}) =>
 for (const [file, size, kind] of icons) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="${size}" height="${size}" style="display:block">${art[kind]}</svg>`;
   const html = `<!doctype html><html><body style="margin:0;background:transparent">${svg}</body></html>`;
-  await send("Emulation.setDeviceMetricsOverride", { width: size, height: size, deviceScaleFactor: 1, mobile: false });
+  await send("Emulation.setDeviceMetricsOverride", {
+    width: size,
+    height: size,
+    deviceScaleFactor: 1,
+    mobile: false,
+  });
   await send("Emulation.setDefaultBackgroundColorOverride", { color: { r: 0, g: 0, b: 0, a: 0 } });
   await send("Page.navigate", { url: "data:text/html;charset=utf-8," + encodeURIComponent(html) });
   await sleep(500);
