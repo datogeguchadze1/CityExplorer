@@ -10,7 +10,14 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
-const env = { ...process.env, SPA_BUILD: "1", VITE_API_URL: process.env.VITE_API_URL ?? "" };
+// NITRO_PRESET: Nitro detects Vercel and would switch to its server-function output; the static files in
+// .output/public are all we want, everywhere.
+const env = {
+  ...process.env,
+  SPA_BUILD: "1",
+  NITRO_PRESET: "node",
+  VITE_API_URL: process.env.VITE_API_URL ?? "",
+};
 
 const build = spawnSync("npx", ["vite", "build"], {
   cwd: root,
