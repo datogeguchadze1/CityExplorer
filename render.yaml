@@ -26,9 +26,9 @@ services:
         sync: false
       # The website's address on Vercel (allowed origin, and where email links point).
       - key: Cors__Origins__0
-        value: https://lanternquest.vercel.app
+        value: https://lanternquest-theta.vercel.app
       - key: App__FrontendUrl
-        value: https://lanternquest.vercel.app
+        value: https://lanternquest-theta.vercel.app
       - key: Admin__Email
         sync: false
       # Optional: the AI photo check (without it, photo proofs answer 503 in production) and email sending.
