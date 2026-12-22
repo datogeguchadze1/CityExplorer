@@ -101,6 +101,22 @@ public class AdminTests(AdminFactory factory) : IClassFixture<AdminFactory>
 
     // ---------- places ----------
 
+    [Theory]
+    [InlineData("old BRIDGE", true)]   // capitals do not matter
+    [InlineData("100%", true)]
+    [InlineData("Old%Tower", false)]   // % and _ are ordinary characters, not wildcards
+    [InlineData("Old_Bridge", false)]
+    public async Task Searching_places_ignores_case_and_takes_the_text_literally(string search, bool found)
+    {
+        var admin = await GetAdminAsync();
+        const string title = "Old Bridge 100% Tower";
+        (await admin.Client.PostAsJsonAsync("/api/admin/places", ValidPlace(title))).EnsureSuccessStatusCode();
+
+        var result = await admin.Client.GetFromJsonAsync<AdminPlacesResponse>($"/api/admin/places?q={Uri.EscapeDataString(search)}");
+
+        Assert.Equal(found, result!.Items.Any(p => p.TitleEn == title));
+    }
+
     [Fact]
     public async Task An_admin_can_add_edit_find_and_switch_off_a_place()
     {

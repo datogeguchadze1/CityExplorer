@@ -9,6 +9,15 @@ namespace Lantern.Api.Data;
 public class LanternDbContext(DbContextOptions<LanternDbContext> options)
     : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>(options), IDataProtectionKeyContext
 {
+    /// <summary>
+    /// Everything lives in its own schema, never in "public": Supabase publishes the public schema through its Data API,
+    /// where anyone holding the website's public key could read it. Only this API may touch the tables.
+    /// </summary>
+    public const string Schema = "lantern";
+
+    /// <summary>A collation that treats "Nino" and "nino" as the same text (PostgreSQL compares exactly by default).</summary>
+    private const string IgnoreCase = "ignore_case";
+
     /// <summary>The keys that sign the email confirmation and password reset links. Kept in the database so links survive a restart or a second server.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys { get; set; } = null!;
 
@@ -26,6 +35,9 @@ public class LanternDbContext(DbContextOptions<LanternDbContext> options)
     protected override void OnModelCreating(ModelBuilder builder)
     {
         base.OnModelCreating(builder);
+        builder.HasDefaultSchema(Schema);
+        // In "public" because EF writes a column's collation without a schema, so it must be on the default search path.
+        builder.HasCollation("public", IgnoreCase, lcCollate: "und-u-ks-level2", lcCtype: "und-u-ks-level2", provider: "icu", deterministic: false);
 
         builder.Entity<Place>(e =>
         {
@@ -42,9 +54,9 @@ public class LanternDbContext(DbContextOptions<LanternDbContext> options)
             e.Property(p => p.HintEn).HasMaxLength(400);
             e.Property(p => p.Category).HasMaxLength(32).IsRequired();
             // An OpenStreetMap element is imported once; curated places have no OsmId.
-            e.HasIndex(p => new { p.Source, p.OsmId }).IsUnique().HasFilter("[OsmId] IS NOT NULL");
+            e.HasIndex(p => new { p.Source, p.OsmId }).IsUnique().HasFilter("\"OsmId\" IS NOT NULL");
             e.Property(p => p.SeedKey).HasMaxLength(64);
-            e.HasIndex(p => p.SeedKey).IsUnique().HasFilter("[SeedKey] IS NOT NULL");
+            e.HasIndex(p => p.SeedKey).IsUnique().HasFilter("\"SeedKey\" IS NOT NULL");
             e.HasIndex(p => new { p.IsActive, p.Lat, p.Lng });
             e.HasIndex(p => new { p.CityId, p.IsActive });
         });
@@ -132,19 +144,19 @@ public class LanternDbContext(DbContextOptions<LanternDbContext> options)
 
         builder.Entity<PlayerProfile>(e =>
         {
-            e.ToTable("PlayerProfiles", t => t.HasCheckConstraint("CK_PlayerProfiles_Nickname_Length", "[Nickname] IS NULL OR LEN([Nickname]) >= 3"));
+            e.ToTable("PlayerProfiles", t => t.HasCheckConstraint("CK_PlayerProfiles_Nickname_Length", "\"Nickname\" IS NULL OR length(\"Nickname\") >= 3"));
             e.HasKey(p => p.UserId);
             e.HasOne(p => p.User)
                 .WithOne(u => u.Profile)
                 .HasForeignKey<PlayerProfile>(p => p.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            e.Property(p => p.Nickname).HasMaxLength(20);
+            e.Property(p => p.Nickname).HasMaxLength(20).UseCollation(IgnoreCase);
             e.Property(p => p.CityId).HasMaxLength(32).IsRequired();
             e.Property(p => p.Km).HasPrecision(8, 1);
 
-            // Unique ignoring case (SQL Server's default collation is case-insensitive), but only when set.
-            e.HasIndex(p => p.Nickname).IsUnique().HasFilter("[Nickname] IS NOT NULL");
+            // Unique ignoring case (see the column's collation), but only when set.
+            e.HasIndex(p => p.Nickname).IsUnique().HasFilter("\"Nickname\" IS NOT NULL");
             e.HasIndex(p => new { p.CityId, p.Points });
         });
 

@@ -209,13 +209,13 @@ public class HealthTests(LanternFactory factory) : IClassFixture<LanternFactory>
     }
 
     [Fact]
-    public void Local_disk_is_the_photo_store_unless_Azure_is_chosen()
+    public void Local_disk_is_the_photo_store_unless_Supabase_is_chosen()
     {
         Assert.IsType<LocalDiskPhotoStore>(factory.Services.GetRequiredService<IPhotoStore>());
     }
 }
 
-/// <summary>Behind Azure's front end the app must see the real client address and know the connection was https.</summary>
+/// <summary>Behind Vercel's front end the app must see the real client address and know the connection was https.</summary>
 public class BehindProxyFactory : LanternFactory
 {
     protected override Dictionary<string, string?> ExtraSettings() => new() { ["RateLimit:AuthPerMinute"] = "2" };

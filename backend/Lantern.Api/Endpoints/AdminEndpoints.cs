@@ -129,7 +129,12 @@ public static class AdminEndpoints
         if (!string.IsNullOrEmpty(city)) query = query.Where(p => p.CityId == city);
         if (Enum.TryParse<PlaceSource>(source, ignoreCase: true, out var src)) query = query.Where(p => p.Source == src);
         if (active is not null) query = query.Where(p => p.IsActive == active);
-        if (!string.IsNullOrWhiteSpace(q)) query = query.Where(p => p.TitleEn.Contains(q) || p.TitleKa.Contains(q));
+        if (!string.IsNullOrWhiteSpace(q)) 
+        {
+            // Ignore case, and treat %, _ and \ in the search box as ordinary characters.
+            var pattern = $"%{q.Trim().Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_")}%";
+            query = query.Where(p => EF.Functions.ILike(p.TitleEn, pattern, @"\") || EF.Functions.ILike(p.TitleKa, pattern, @"\"));
+        }
 
         var total = await query.CountAsync(ct);
         var items = await query

@@ -8,13 +8,13 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Lantern.Api.Tests;
 
-/// <summary>The database cannot be reached at all (the free Azure SQL offer pauses it once its monthly allowance is used up).</summary>
+/// <summary>The database cannot be reached at all (a free Supabase project is paused after a week without use).</summary>
 public class UnreachableDatabaseFactory : LanternFactory
 {
     protected override Dictionary<string, string?> ExtraSettings() => new()
     {
         // Nothing listens on port 1, so every connection fails at once.
-        ["ConnectionStrings:Default"] = "Server=tcp:127.0.0.1,1;Database=Nowhere;User Id=x;Password=y;TrustServerCertificate=True;Connect Timeout=2",
+        ["ConnectionStrings:Default"] = "Host=127.0.0.1;Port=1;Database=nowhere;Username=x;Password=y;Timeout=2",
     };
 }
 
@@ -28,15 +28,19 @@ public class UnreachableDatabaseTests(UnreachableDatabaseFactory factory) : ICla
         var live = await client.GetAsync("/health");
         var ready = await client.GetAsync("/health/ready");
 
-        Assert.Equal(HttpStatusCode.OK, live.StatusCode);                      // the process is up (Azure's health check uses this)
+        Assert.Equal(HttpStatusCode.OK, live.StatusCode);                      // the process is up 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, ready.StatusCode);     // but honest about the database
     }
 }
 
-/// <summary>Its own database, so no other test has already used today's clean-up run.</summary>
-public class RetentionTriggerFactory : SubmissionFactory;
+public class CronFactory : SubmissionFactory
+{
+    public const string Secret = "cron-secret-for-tests";
+    protected override Dictionary<string, string?> ExtraSettings() => new(base.ExtraSettings()) { ["CRON_SECRET"] = Secret };
+}
 
-public class RetentionTriggerTests(RetentionTriggerFactory factory) : IClassFixture<RetentionTriggerFactory>
+/// <summary>The daily clean-up is started by Vercel's scheduler, which sends the secret as a Bearer token.</summary>
+public class CronTests(CronFactory factory) : IClassFixture<CronFactory>
 {
     /// <summary>An approved submission from long ago with a stored photo, written straight to the database (no API call).</summary>
     private async Task<Guid> OldSubmissionAsync()
@@ -61,28 +65,40 @@ public class RetentionTriggerTests(RetentionTriggerFactory factory) : IClassFixt
         return submissionId;
     }
 
-    private async Task<string?> PhotoAfterAsync(Guid submissionId, int checks)
-    {
-        string? photo = "not yet";
-        for (var i = 0; i < checks && photo is not null; i++)
-        {
-            await Task.Delay(250);
-            photo = await factory.WithDbAsync(db => db.Submissions.Where(s => s.Id == submissionId).Select(s => s.PhotoPath).SingleAsync());
-        }
-        return photo;
-    }
+    private Task<string?> PhotoAsync(Guid submissionId) =>
+        factory.WithDbAsync(db => db.Submissions.Where(s => s.Id == submissionId).Select(s => s.PhotoPath).SingleAsync());
 
     [Fact]
-    public async Task The_daily_clean_up_runs_when_players_use_the_app_and_only_once_a_day()
+    public async Task The_scheduler_with_the_secret_clears_old_photos()
     {
-        var first = await OldSubmissionAsync();
-        Assert.NotNull(await PhotoAfterAsync(first, 4)); // nobody used the app yet: nothing runs on its own
+        var old = await OldSubmissionAsync();
 
-        await factory.NewClient().GetAsync("/api/leaderboard"); // a player shows up: the database is awake anyway
-        Assert.Null(await PhotoAfterAsync(first, 40));
+        var response = await factory.NewClient(CronFactory.Secret).GetAsync("/api/cron/retention");
 
-        var second = await OldSubmissionAsync();
-        await factory.NewClient().GetAsync("/api/leaderboard");
-        Assert.NotNull(await PhotoAfterAsync(second, 6)); // already ran today: it waits for tomorrow
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Null(await PhotoAsync(old));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("wrong")]
+    public async Task Anyone_else_is_refused_and_nothing_is_cleared(string? secret)
+    {
+        var old = await OldSubmissionAsync();
+
+        var response = await factory.NewClient(secret).GetAsync("/api/cron/retention");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.NotNull(await PhotoAsync(old));
+    }
+}
+
+public class CronWithoutSecretTests(LanternFactory factory) : IClassFixture<LanternFactory>
+{
+    [Fact]
+    public async Task Without_a_configured_secret_the_clean_up_cannot_be_started_at_all()
+    {
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.NewClient("").GetAsync("/api/cron/retention")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await factory.NewClient().GetAsync("/api/cron/retention")).StatusCode);
     }
 }

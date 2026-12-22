@@ -1,117 +1,62 @@
-# Putting Lantern online (Azure)
-
-One Azure web app serves **both the API and the website** from a single address, `https://<name>.azurewebsites.net`.
-Because the browser only ever talks to that one address there is nothing cross-site: sign-in cookies work on every phone
-(including iPhone Safari), and no CORS settings are needed. It is also exactly what the phone app will wrap later.
+# Putting Lantern online (Vercel + Supabase)
 
 ```
-phone / browser ── https ──> Azure App Service (Linux, .NET 10)
-                               ├─ website (static files in wwwroot)
+phone / browser ── https ──> Vercel: one container (Dockerfile.vercel)
+                               ├─ website (static files)
                                ├─ API  /api/...
-                               ├─ Azure SQL Database   (players, quests, rankings)
-                               ├─ Blob Storage         (private proof photos, via the app's own identity)
-                               └─ Application Insights (logs, errors)
+                               ├─ Supabase Postgres   (players, quests, rankings; schema "lantern")
+                               └─ Supabase Storage    (private proof photos, bucket "photos")
 ```
 
-## Zero-cost route (what was actually used)
+Accounts and sign-in stay in our own API (ASP.NET Core Identity); Supabase Auth is not used.
 
-```
-./infra/provision.ps1 -Name lanternquest -Location swedencentral -Sku F1 -FreeOnly -Yes
-./infra/deploy.ps1 -Name lanternquest
-```
+## 1. Supabase
 
-`-Sku F1` is the permanently free web app plan (sleeps when idle, about 60 CPU minutes a day, first request after a pause takes about
-half a minute); `-FreeOnly` makes the script stop instead of ever creating a paid database. Lessons from the first real run:
+1. Create a project in **Frankfurt (eu-central-1)**. It has to be near the Vercel region in `vercel.json` (`fra1`): every request
+   makes several database calls, so distance is felt. If the project is elsewhere, change `regions` to match.
+2. *Connect > .NET (or ADO.NET) > Transaction pooler*: copy the string (port **6543**) and put the database password in it.
+3. *Settings > API Keys*: copy a **secret** key (`sb_secret_...`). It bypasses all access rules: only ever put it in Vercel.
 
-* **Region:** a new subscription can be refused in some regions. West Europe refused new SQL servers ("not accepting new
-  customers"), and Germany West Central / North Europe had no free-plan web app quota. **Sweden Central worked** for everything.
-  To probe a region: `az appservice plan create -g <rg> -n probe -l <region> --is-linux --sku F1`, then delete the probe.
-* **Windows PowerShell 5.1** treats any text a program writes to stderr (warnings from Vite, "resource not found" answers from `az`)
-  as an error when `$ErrorActionPreference = 'Stop'`; the scripts use `Invoke-Az`, `Invoke-AzTry` and `Invoke-Native` for that.
-* **Zip files built in Windows PowerShell store `\` in folder paths** and the Linux web app then sees one odd file name; `deploy.ps1`
-  builds the zip entry by entry with `/`.
-* The app only looks for its website files at start-up, so the deploy script restarts it after uploading.
-* **The free database only allows about 55 awake hours a month** (100,000 vCore-seconds at 0.5 vCore), it stays awake 60 minutes
-  after the last query, and that delay cannot be shortened on the free offer. Anything that queries it on a timer burns the
-  allowance: the first live version pointed Azure's every-minute health check at `/health/ready` (which queries the database) and
-  used the whole month in about two days; the database was then paused until the next month and the app crashed at start-up.
-  Now: the health check uses `/health` (no database), the daily photo clean-up only runs when players are using the app anyway,
-  and the app starts (and retries the database update in the background) even when the database cannot be reached.
-  Check the allowance with `az monitor metrics list --resource <db id> --metric free_amount_remaining`. When it runs out the choice is to
-  wait for the next month or switch the database to "continue and bill the overage" (paid from the free trial credit while it lasts).
-* Basic-auth file access (Kudu) is off on new apps; to look inside the app use a bearer token:
-  `az account get-access-token --resource https://management.azure.com/` against `https://<name>.scm.azurewebsites.net/api/vfs/site/wwwroot/`.
+Nothing else: the tables are created at the first start, and the private bucket when the first photo is saved.
 
-## Cost (typical)
+## 2. Vercel
 
-| Part | Cost |
+Import the GitHub repository. Leave build settings alone; `Dockerfile.vercel` is found by its name. Add these environment
+variables (Production) **before** the first deploy:
+
+| Name | Value |
 |---|---|
-| Web app plan B1 (always on) | about 13 USD/month |
-| Azure SQL Database, free offer (serverless, pauses when idle) | 0 USD, or about 5 USD/month (Basic) if the free offer is used up |
-| Storage for photos | cents |
-| Application Insights / logs | free for the first 5 GB a month |
-| **Total** | **about 15-20 USD/month** |
+| `ConnectionStrings__Default` | the string from Supabase |
+| `Storage__Supabase__Url` | `https://<project-ref>.supabase.co` |
+| `Storage__Supabase__SecretKey` | `sb_secret_...` |
+| `Jwt__Key` | at least 32 random bytes: `openssl rand -base64 48` |
+| `CRON_SECRET` | another random value: `openssl rand -hex 32` |
+| `PORT` | `8080` |
+| `App__FrontendUrl` | the site's address, e.g. `https://lantern.vercel.app` (used in email links) |
+| `Admin__Email` | your address |
+| `Email__Smtp__Host`, `__Port`, `__Username`, `__Password`, `__From` | the mail server (without it nobody can confirm an address) |
+| `Anthropic__ApiKey` | for photo checks (without it photos are answered with 503) |
+| `Verification__Model` | optional, `claude-haiku-5-5` is the cheap choice |
+| `Authentication__Google__ClientId`, `__ClientSecret` | optional; register `https://<site>/signin-google` at Google |
 
-Plus the Anthropic photo checks (cents per photo with Haiku). Delete everything at any time with
-`az group delete -n rg-<name>`.
+Use a separate Supabase project for Preview deployments, or give them no variables: a preview pointed at the production
+database would run its unfinished migrations there.
 
-## One-time setup
+## 3. First run
 
-1. **Azure account.** Sign up at <https://azure.microsoft.com/free> (new accounts get free credit). In the portal open
-   *Subscriptions* and make sure one is **Active** with a payment method.
-2. **Install the Azure CLI** and sign in:
-   ```
-   winget install -e --id Microsoft.AzureCLI
-   az login
-   ```
-   If you have several subscriptions: `az account set --subscription "<name or id>"`.
-3. **Put fresh secrets on this machine** (never paste them into chat or commit them). The two keys that were pasted into the
-   earlier conversation should be replaced first: create new ones in the Anthropic console and in Brevo, delete the old ones, then:
-   ```
-   cd backend/Lantern.Api
-   dotnet user-secrets set "Admin:Email" "you@example.com"
-   dotnet user-secrets set "Anthropic:ApiKey" "<new key>"
-   dotnet user-secrets set "Verification:Model" "claude-haiku-5-5"
-   dotnet user-secrets set "Email:Smtp:Host" "smtp-relay.brevo.com"
-   dotnet user-secrets set "Email:Smtp:Port" "587"
-   dotnet user-secrets set "Email:Smtp:Username" "<Brevo SMTP login>"
-   dotnet user-secrets set "Email:Smtp:Password" "<new Brevo SMTP key>"
-   dotnet user-secrets set "Email:Smtp:From" "<a sender you verified in Brevo>"
-   ```
-   The setup script copies these to Azure for you. Your signing key for production is generated fresh and never leaves Azure.
-4. **Create everything:**
-   ```
-   ./infra/provision.ps1 -Name lanterndg
-   ```
-   Pick your own short name (lowercase letters and digits). It becomes the address, so it has to be free. The script shows what it will
-   create and asks `yes/no` before it does anything that costs money.
-5. **Deploy the code:**
-   ```
-   ./infra/deploy.ps1 -Name lanterndg
-   ```
-   The first start creates the database tables by itself.
-6. **Let the app send email.** Brevo blocks unknown IP addresses. In Brevo go to *Security > Authorised IPs* and either deactivate
-   blocking for SMTP keys or authorise the addresses the provision script printed.
-7. **Become the admin.** Open the site, **Create account** with the address you set as `Admin:Email` (it needs no invite code),
-   confirm it from the email, sign in. *Profile* now shows Manage places, Seasons and Invite codes.
-8. **Load the content.** *Manage places > Curated Tbilisi content > Load* (38 places and 6 tours). Optionally *Import from
-   OpenStreetMap* for more places.
-9. **Invite friends.** *Profile > Invite codes*, create codes, send each person a code. Sign-up needs one (the beta is closed).
-
-## Updating later
-
-* From this machine: `./infra/deploy.ps1 -Name lanterndg`.
-* From GitHub: add the repository secret `AZURE_WEBAPP_PUBLISH_PROFILE` (download it from the web app in the portal) and the
-  variable `AZURE_WEBAPP_NAME`, then run the *Deploy to Azure* workflow by hand. The *CI* workflow runs the tests on every push.
-* Database changes are applied automatically when the new version starts.
+1. `https://<site>/health/ready` should answer `ready`.
+2. Create an account with the `Admin__Email` address (no invite code needed), confirm it from the email, sign in.
+3. *Manage places > Curated Tbilisi content > Load*. Then *Profile > Invite codes* for your testers.
 
 ## Good to know
 
-* **Google sign-in** is off until you add `Authentication__Google__ClientId` and `...ClientSecret` in Azure (the redirect address
-  to register at Google is `https://<name>.azurewebsites.net/signin-google`).
-* **Photos** are private, kept 90 days, then wiped automatically (the points stay).
-* **Backups:** Azure SQL keeps point-in-time restore for 7 days by default.
-* **First request after a quiet period** can take up to a minute because the free database sleeps while idle.
-* **A custom domain** can be added later in the portal (*App Service > Custom domains*) with a free certificate; nothing in the
-  code needs to change.
-* **Logs:** `az webapp log tail -g rg-<name> -n <name>`, or *Application Insights > Failures* in the portal.
+* **Container support on Vercel is in beta.** The image is an ordinary one and runs on any container host that sets `PORT`.
+* **Requests over 4.5 MB are refused by Vercel.** The app shrinks photos to 1600 px before sending, far below that.
+* **The container sleeps when idle** and starts again in a few seconds. Nothing may rely on a timer inside the app: the daily photo
+  clean-up is a Vercel cron job (`vercel.json`) that calls `/api/cron/retention` with `CRON_SECRET`.
+* **Rate limits are counted per running container**, so they are looser when several run. Account lock-out after five wrong
+  passwords, three attempts per quest and the daily AI limit are counted in the database and always hold.
+* **Free Supabase projects pause** after about a week without use; the daily clean-up normally keeps this one awake.
+* **Never move the tables to the `public` schema**: Supabase publishes that one through its Data API.
+* **The Android app** opens the address in `android/twa-manifest.json`. After a move it needs a new build with the new address.
+* **Data from the Azure site** is not copied by any of this.

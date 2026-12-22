@@ -120,7 +120,7 @@ public class SeasonBoardTests(SeasonFactory factory) : IClassFixture<SeasonFacto
     private static int _quest;
 
     /// <summary>A Georgian local time (UTC+4) as the UTC moment stored in the database.</summary>
-    private static DateTime Georgia(string local) => DateTime.Parse(local).AddHours(-4);
+    private static DateTime Georgia(string local) => DateTime.SpecifyKind(DateTime.Parse(local).AddHours(-4), DateTimeKind.Utc);
 
     private async Task<TestPlayer> PlayerAsync(string nickname)
     {
